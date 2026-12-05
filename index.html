@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Crimson ASCII Glitch Eye</title>
+    <title>Crimson ASCII Glitch Eye - Large</title>
     <style>
         :root {
             --bg-color: #050505;
@@ -25,47 +25,44 @@
             overflow: hidden;
             font-family: 'Courier New', Courier, monospace;
             color: #fff;
-            /* Фоновая сетка */
             background-image: 
-                linear-gradient(rgba(220, 20, 60, 0.05) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(220, 20, 60, 0.05) 1px, transparent 1px);
-            background-size: 20px 20px;
-            touch-action: none; /* Отключаем скролл на мобильных */
+                linear-gradient(rgba(220, 20, 60, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(220, 20, 60, 0.03) 1px, transparent 1px);
+            background-size: 30px 30px;
+            touch-action: none; 
         }
 
-        /* Контейнер для глаза */
+        /* Контейнер увеличен до почти всего экрана */
         .eye-container {
             position: relative;
-            width: 90vw;
-            max-width: 600px;
-            height: 400px;
+            width: 95vw;
+            height: 85vh;
+            max-width: 1200px;
             display: flex;
             justify-content: center;
             align-items: center;
             cursor: crosshair;
-            /* Легкий глитч контейнера */
             animation: containerGlitch 8s infinite;
         }
 
-        /* Сцена, где рендерятся символы */
+        /* Холст для ASCII символов */
         .ascii-canvas {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
             pointer-events: none;
-            /* Стили для текста ASCII */
             font-family: 'Courier New', monospace;
             font-weight: bold;
-            font-size: 14px;
-            line-height: 14px;
-            letter-spacing: 2px;
+            /* Размер шрифта будет пересчитан в JS, но зададим базовый */
+            font-size: 10px; 
+            line-height: 10px;
+            letter-spacing: 1px;
             white-space: pre;
             color: var(--eye-white);
-            text-shadow: 0 0 2px var(--crimson);
-            /* Зернистость */
-            filter: contrast(1.2) brightness(1.1);
+            text-shadow: 0 0 3px var(--crimson);
+            filter: contrast(1.3) brightness(1.1);
         }
 
-        /* Невидимый маркер для отслеживания зрачка (чтобы JS знал где он) */
+        /* Невидимый маркер для отслеживания зрачка */
         .pupil-tracker {
             position: absolute;
             top: 50%; left: 50%;
@@ -75,43 +72,52 @@
             border-radius: 50%;
             pointer-events: none;
             opacity: 0;
-            transition: width 0.2s, height 0.2s;
+            transition: width 0.1s, height 0.1s;
         }
 
-        /* Эффект "Терминала" / Текстовый интерфейс */
+        /* Терминальный интерфейс */
         .terminal-overlay {
             position: absolute;
-            bottom: 10px;
-            left: 10px;
+            bottom: 20px;
+            left: 20px;
             color: var(--crimson);
-            font-size: 10px;
+            font-size: 14px;
             text-shadow: 0 0 5px var(--crimson);
-            opacity: 0.8;
+            opacity: 0.9;
             pointer-events: none;
             z-index: 10;
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-left: 3px solid var(--crimson);
         }
         
         .terminal-overlay span {
             display: block;
+            margin-bottom: 4px;
+        }
+
+        .terminal-overlay .highlight {
+            color: #fff;
+            text-shadow: 0 0 8px #fff;
         }
 
         /* Анимации */
         @keyframes containerGlitch {
             0%, 100% { filter: hue-rotate(0deg); transform: translate(0,0); }
             92% { filter: hue-rotate(0deg); transform: translate(0,0); }
-            93% { filter: hue-rotate(90deg) contrast(200%); transform: translate(2px, -1px); }
-            94% { filter: hue-rotate(0deg); transform: translate(-2px, 1px); }
-            95% { filter: hue-rotate(-90deg) contrast(200%); transform: translate(1px, 1px); }
+            93% { filter: hue-rotate(90deg) contrast(200%); transform: translate(3px, -2px); }
+            94% { filter: hue-rotate(0deg); transform: translate(-3px, 2px); }
+            95% { filter: hue-rotate(-90deg) contrast(200%); transform: translate(2px, 2px); }
             96% { filter: hue-rotate(0deg); transform: translate(0,0); }
         }
 
-        /* Шум на фоне */
         .noise {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
-            background: url('data:image/svg+xml;utf8,<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><filter id="noiseFilter"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23noiseFilter)" opacity="0.08"/></svg>');
+            background: url('data:image/svg+xml;utf8,<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><filter id="noiseFilter"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23noiseFilter)" opacity="0.1"/></svg>');
             pointer-events: none;
-            opacity: 0.6;
+            opacity: 0.8;
+            mix-blend-mode: screen;
         }
     </style>
 </head>
@@ -119,23 +125,18 @@
 
     <div class="eye-container" id="eyeContainer">
         <div class="noise"></div>
-        
-        <!-- Холст для ASCII символов -->
         <div class="ascii-canvas" id="asciiCanvas"></div>
-        
-        <!-- Трекер для зрачка -->
         <div class="pupil-tracker" id="pupilTracker"></div>
 
-        <!-- Терминальный текст -->
         <div class="terminal-overlay">
-            <span>[SYSTEM] ASCII_CRIMSON_EYE :: ACTIVE</span>
-            <span>[INPUT] X: <span id="mouseX">0</span> Y: <span id="mouseY">0</span></span>
-            <span>[STATE] PUPIL: <span id="pupilState">STABLE</span></span>
+            <span>[SYSTEM] ASCII_CRIMSON_EYE_V2 :: ACTIVE</span>
+            <span>[MOUSE] X: <span id="mouseX" class="highlight">0</span> Y: <span id="mouseY" class="highlight">0</span></span>
+            <span>[STATE] PUPIL: <span id="pupilState" class="highlight">STABLE</span></span>
         </div>
     </div>
 
     <script>
-        // Символы для ASCII эффекта (включая указанные вами)
+        // Набор символов
         const CHARS = `#@"*':/!?+-₽&%=)(1234567890.`;
         const canvas = document.getElementById('asciiCanvas');
         const container = document.getElementById('eyeContainer');
@@ -144,68 +145,45 @@
         const mouseYLabel = document.getElementById('mouseY');
         const pupilStateLabel = document.getElementById('pupilState');
 
-        // Параметры глаза
         let mouseX = window.innerWidth / 2;
         let mouseY = window.innerHeight / 2;
         let lastMouseX = mouseX;
         let lastMouseY = mouseY;
         let isHoveringPupil = false;
         
-        // Центр глаза и размеры
         let eyeCenterX = window.innerWidth / 2;
         let eyeCenterY = window.innerHeight / 2;
         let eyeRect = container.getBoundingClientRect();
         
-        // Параметры "зрачка"
         let pupilX = 0;
         let pupilY = 0;
-        let pupilSize = 30; // Базовый размер
-        let targetPupilSize = 30;
+        let pupilSize = 60; // Увеличен базовый размер зрачка
+        let targetPupilSize = 60;
 
-        // Настройки сетки символов
-        const cols = 60; // Количество символов по ширине
-        const rows = 30; // Количество символов по высоте
+        // Плотность сетки (увеличена для детализации)
+        let cols = 100; 
+        let rows = 50;  
         let charWidth = 0;
         let charHeight = 0;
         
-        // Инициализация сетки
         function initGrid() {
             eyeRect = container.getBoundingClientRect();
             charWidth = eyeRect.width / cols;
             charHeight = eyeRect.height / rows;
             
-            // Заполняем холст символами (пока просто пробелами)
-            let gridHTML = '';
-            for (let y = 0; y < rows; y++) {
-                for (let x = 0; x < cols; x++) {
-                    // Добавляем случайные символы для фона
-                    if (Math.random() > 0.9) {
-                        gridHTML += CHARS[Math.floor(Math.random() * CHARS.length)];
-                    } else {
-                        gridHTML += ' ';
-                    }
-                }
-                gridHTML += '\n';
-            }
-            canvas.innerHTML = gridHTML;
-            
-            // Обновляем координаты центра
+            canvas.style.fontSize = `${charHeight * 1.1}px`;
+            canvas.style.lineHeight = `${charHeight}px`;
+            // Подгоняем межбуквенный интервал для квадратной сетки
+            canvas.style.letterSpacing = `${charWidth - (charHeight * 0.6)}px`; 
+
             eyeCenterX = eyeRect.left + eyeRect.width / 2;
             eyeCenterY = eyeRect.top + eyeRect.height / 2;
-            
-            // Устанавливаем размер шрифта под размер ячейки
-            canvas.style.fontSize = `${charHeight}px`;
-            canvas.style.lineHeight = `${charHeight}px`;
-            canvas.style.letterSpacing = `${charWidth - (charHeight * 0.6)}px`; // Подгонка
         }
 
-        // Вызываем при загрузке
         window.addEventListener('load', initGrid);
         window.addEventListener('resize', initGrid);
 
-        // Основной цикл отрисовки и обновления
         function update() {
-            // 1. Расчет позиции курсора относительно глаза
             const rect = container.getBoundingClientRect();
             eyeCenterX = rect.left + rect.width / 2;
             eyeCenterY = rect.top + rect.height / 2;
@@ -213,134 +191,144 @@
             const dx = mouseX - eyeCenterX;
             const dy = mouseY - eyeCenterY;
             const angle = Math.atan2(dy, dx);
-            const distance = Math.min(Math.hypot(dx, dy), 150); // Ограничиваем смещение
+            const distance = Math.min(Math.hypot(dx, dy), 300); 
 
-            // Смещение зрачка (слежение)
-            const maxOffset = 60; 
-            const offsetX = Math.cos(angle) * Math.min(distance * 0.5, maxOffset);
-            const offsetY = Math.sin(angle) * Math.min(distance * 0.5, maxOffset);
+            // Увеличен радиус смещения для большого глаза
+            const maxOffset = eyeRect.width * 0.15; 
+            const offsetX = Math.cos(angle) * Math.min(distance * 0.4, maxOffset);
+            const offsetY = Math.sin(angle) * Math.min(distance * 0.4, maxOffset);
 
-            // 2. Логика размера зрачка
             const speed = Math.hypot(mouseX - lastMouseX, mouseY - lastMouseY);
             
-            // Если мышь движется быстро (испуг)
-            if (speed > 20) {
-                targetPupilSize = 15; // Сильно сужается
-            } 
-            // Если наведен на зрачок
-            else if (isHoveringPupil) {
-                targetPupilSize = 10; // Очень маленький
-            } 
-            // В покое
-            else {
-                targetPupilSize = 35; // Норма
+            // Логика зрачка
+            if (speed > 25) {
+                targetPupilSize = 25; // Сильное сужение при резком движении
+            } else if (isHoveringPupil) {
+                targetPupilSize = 15; // Очень маленький при наведении
+            } else {
+                targetPupilSize = 70; // Большой в покое
             }
 
-            // Плавное изменение размера
-            pupilSize += (targetPupilSize - pupilSize) * 0.2;
+            pupilSize += (targetPupilSize - pupilSize) * 0.15;
 
-            // Обновляем трекер (для проверки коллизий)
             pupilTracker.style.left = `calc(50% + ${offsetX}px)`;
             pupilTracker.style.top = `calc(50% + ${offsetY}px)`;
             pupilTracker.style.width = `${pupilSize}px`;
             pupilTracker.style.height = `${pupilSize}px`;
 
-            // Проверка наведения на зрачок
             const pupilRect = pupilTracker.getBoundingClientRect();
             const pupilCenterX = pupilRect.left + pupilRect.width / 2;
             const pupilCenterY = pupilRect.top + pupilRect.height / 2;
             const distToPupil = Math.hypot(mouseX - pupilCenterX, mouseY - pupilCenterY);
             
-            if (distToPupil < 30) {
+            if (distToPupil < 40) {
                 isHoveringPupil = true;
-                pupilStateLabel.textContent = "DANGER"; // Дрожание
+                pupilStateLabel.textContent = "DANGER";
                 pupilStateLabel.style.color = "#ff0000";
+                pupilStateLabel.style.textShadow = "0 0 10px #ff0000";
             } else {
                 isHoveringPupil = false;
                 pupilStateLabel.textContent = "STABLE";
-                pupilStateLabel.style.color = "var(--crimson)";
+                pupilStateLabel.style.color = "#fff";
+                pupilStateLabel.style.textShadow = "0 0 5px #fff";
             }
 
-            // --- РЕНДЕРИНГ ASCII ---
-            
-            // Создаем карту символов
+            // --- ГЕНЕРАЦИЯ ASCII КАРТИНКИ ---
             let grid = [];
+            
+            // Параметры эллипса глаза (в пикселях)
+            const eyeRadiusX = eyeRect.width * 0.42;
+            const eyeRadiusY = eyeRect.height * 0.38;
+            
+            // Параметры радужки
+            const irisRadius = eyeRect.width * 0.18;
+            
+            // Параметры блика
+            const highlightX = offsetX - (pupilSize * 0.2);
+            const highlightY = offsetY - (pupilSize * 0.3);
+
             for (let y = 0; y < rows; y++) {
                 let row = [];
                 for (let x = 0; x < cols; x++) {
-                    // Координаты ячейки в пикселях относительно центра глаза
+                    // Координаты пикселя относительно центра
                     const px = (x - cols / 2) * charWidth;
                     const py = (y - rows / 2) * charHeight;
                     
-                    // Расстояние от центра глаза
-                    const distToCenter = Math.hypot(px, py);
-
-                    // Эллиптическая форма глаза
-                    // Глаз шире, чем выше (400x200 примерно)
-                    const eyeRadiusX = eyeRect.width * 0.45;
-                    const eyeRadiusY = eyeRect.height * 0.35;
-                    
-                    // Нормализованное расстояние (1 = граница глаза)
+                    // Нормализованное расстояние для эллипса
                     const normDist = Math.hypot(px / eyeRadiusX, py / eyeRadiusY);
-
-                    // 1. ОПРЕДЕЛЕНИЕ ЗОНЫ
+                    
                     let char = ' ';
                     
-                    // Зрачок (смещенный)
-                    const pDx = px - offsetX;
-                    const pDy = py - offsetY;
-                    const distToPupilCenter = Math.hypot(pDx, pDy);
-                    
-                    // Радужка (вокруг зрачка)
-                    const irisRadius = 70;
+                    // Вектор от центра к точке (для затенения)
+                    const angleFromCenter = Math.atan2(py, px);
+                    // Интенсивность затенения (края темнее)
+                    const edgeShade = Math.max(0, normDist - 0.7); 
 
-                    // Блик (относительно зрачка)
-                    const highlightX = offsetX - (pupilSize * 0.3);
-                    const highlightY = offsetY - (pupilSize * 0.3);
-                    const distToHighlight = Math.hypot(px - highlightX, py - highlightY);
-
-                    if (distToHighlight < 10) {
-                        // Блик
-                        char = '@'; 
-                    } else if (distToPupilCenter < pupilSize / 2) {
-                        // Зрачок
-                        char = ' '; // Черный зрачок (пробел или темный символ)
-                    } else if (distToPupilCenter < irisRadius) {
-                        // Радужка (красная с линиями)
-                        // Используем разные символы для создания текстуры
-                        const rnd = Math.random();
-                        if (rnd > 0.8) char = '%';
-                        else if (rnd > 0.6) char = '=';
-                        else if (rnd > 0.4) char = '+';
-                        else char = ':';
+                    if (normDist < 1) {
+                        // Внутри глаза
                         
-                        // Добавляем эффект "линий" в радужке
-                        if (Math.abs(pDx) < 5 || Math.abs(pDy) < 5) {
-                            char = '|';
+                        // Расстояние до зрачка
+                        const pDx = px - offsetX;
+                        const pDy = py - offsetY;
+                        const distToPupilCenter = Math.hypot(pDx, pDy);
+
+                        if (Math.hypot(px - highlightX, py - highlightY) < (pupilSize * 0.4)) {
+                            // Яркий блик
+                            char = '@';
+                        } 
+                        else if (distToPupilCenter < pupilSize / 2) {
+                            // Зрачок (черный)
+                            char = ' ';
+                        } 
+                        else if (distToPupilCenter < irisRadius) {
+                            // Радужка
+                            // Делаем её красной и текстурной
+                            const rnd = Math.random();
+                            if (distToPupilCenter < irisRadius * 0.8) {
+                                // Внутренняя часть радужки (красная)
+                                if (rnd > 0.7) char = '%';
+                                else if (rnd > 0.4) char = '=';
+                                else char = '+';
+                            } else {
+                                // Внешняя часть радужки (обводка)
+                                char = rnd > 0.5 ? '|' : ':';
+                            }
+                            
+                            // Эффект "сетки" или волокон
+                            if (Math.abs(pDx) < 2 || Math.abs(pDy) < 2) {
+                                char = '#';
+                            }
+                        } 
+                        else {
+                            // Белок глаза
+                            // Используем символы для создания объема
+                            if (normDist > 0.8) {
+                                // Тень у краев (ресницы)
+                                if (py < 0) char = Math.random() > 0.5 ? '^' : '/';
+                                else char = Math.random() > 0.5 ? '.' : ',';
+                            } else {
+                                // Чистый белок (редкие символы)
+                                if (Math.random() > 0.95) char = '.';
+                                else if (Math.random() > 0.98) char = ':';
+                                else char = ' ';
+                            }
                         }
-                    } else if (normDist < 1) {
-                        // Белок глаза (внутренняя часть)
-                        char = ' '; // Оставляем белым, но добавляем шум
-                    } else if (normDist < 1.15) {
-                        // Граница глаза / Ресницы / Макияж
+                    } else if (normDist < 1.1) {
+                        // Граница глаза (Макияж / Стрелки)
                         if (py < 0) {
-                            // Верхние ресницы
-                            char = Math.random() > 0.5 ? '^' : '/'; 
+                            char = Math.random() > 0.3 ? '/' : '\\';
                         } else {
-                            // Нижние ресницы
-                            char = Math.random() > 0.5 ? '.' : ',';
+                            char = Math.random() > 0.7 ? '_' : '.';
                         }
                     } else {
-                        // Вне глаза (фон)
-                        // Оставляем пустым или добавляем случайный шум (глитч)
-                        if (Math.random() > 0.98) {
+                        // Фон (глитч)
+                        if (Math.random() > 0.99) {
                             char = CHARS[Math.floor(Math.random() * CHARS.length)];
                         }
                     }
                     
-                    // --- ЭФФЕКТ ГЛИТЧА ---
-                    // Случайно заменяем символы, чтобы они "дрожали"
-                    if (Math.random() > 0.95) {
+                    // Глобальный глитч (случайная замена)
+                    if (Math.random() > 0.96) {
                         char = CHARS[Math.floor(Math.random() * CHARS.length)];
                     }
 
@@ -349,44 +337,33 @@
                 grid.push(row.join(''));
             }
             
-            // Применяем готовую сетку
-            // ВАЖНО: Обновление innerHTML каждый кадр может быть тяжелым, 
-            // но для такой картинки это приемлемо. 
-            // Для оптимизации можно менять только изменившиеся символы, но код будет сложнее.
             canvas.textContent = grid.join('\n');
 
-            // Обновление текста в терминале
             mouseXLabel.textContent = Math.round(mouseX);
             mouseYLabel.textContent = Math.round(mouseY);
             
-            // Сохраняем для следующего кадра
             lastMouseX = mouseX;
             lastMouseY = mouseY;
 
             requestAnimationFrame(update);
         }
 
-        // --- ОБРАБОТКА ВВОДА ---
-
-        // Мышь
+        // Обработка мыши
         document.addEventListener('mousemove', (e) => {
             mouseX = e.clientX;
             mouseY = e.clientY;
         });
 
-        // Тач-скрин
+        // Обработка тач-скрина
         document.addEventListener('touchmove', (e) => {
             if (e.touches.length > 0) {
                 mouseX = e.touches[0].clientX;
                 mouseY = e.touches[0].clientY;
-                // Предотвращаем скролл и зум при движении пальцем
                 e.preventDefault(); 
             }
         }, { passive: false });
 
-        // Запуск цикла
         requestAnimationFrame(update);
-
     </script>
 </body>
 </html>
