@@ -3,32 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Crimson Gothic Eye</title>
+    <title>Crimson Gothic ASCII Eye - Final Version</title>
     <style>
         :root {
-            --bg: #050000;
-            --crimson: #cc0000;
+            --bg-color: #050505;
+            --eye-white-base: #e6e6e6;
+            --eye-white-shadow: #999999;
             --crimson-bright: #ff1a1a;
+            --crimson-mid: #cc0000;
             --crimson-dark: #4a0000;
-            --white: #e0e0e0;
-            --shadow: #666;
+            --pupil-color: #000000;
         }
 
         body {
             margin: 0;
             padding: 0;
-            background-color: var(--bg);
+            background-color: var(--bg-color);
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
             overflow: hidden;
-            font-family: 'Courier New', monospace;
-            background: radial-gradient(circle at center, #1a0000 0%, #000000 70%);
-            touch-action: none;
+            font-family: 'Courier New', Courier, monospace;
+            /* Фон с легким красным свечением */
+            background: radial-gradient(circle at center, #1a0000 0%, #000000 80%);
+            touch-action: none; 
         }
 
-        .container {
+        .eye-container {
             position: relative;
             width: 100vw;
             height: 100vh;
@@ -38,28 +40,95 @@
             cursor: crosshair;
         }
 
-        .ascii {
+        /* Слой ASCII-рендеринга */
+        .ascii-canvas {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
             pointer-events: none;
-            white-space: pre;
+            font-family: 'Courier New', monospace;
             font-weight: 900;
-            filter: contrast(1.5) brightness(1.2);
+            white-space: pre;
+            /* Базовый стиль, цвета задаются в span */
+            color: #fff; 
+            text-shadow: 0 0 2px rgba(255, 0, 0, 0.3);
+            filter: contrast(1.4) brightness(1.1);
             z-index: 2;
         }
 
-        /* Классы цветов */
-        .c-white { color: var(--white); text-shadow: 0 0 2px rgba(255,255,255,0.3); }
-        .c-shadow { color: var(--shadow); }
-        .c-iris { color: var(--crimson); text-shadow: 0 0 5px var(--crimson-dark); }
-        .c-iris-bright { color: var(--crimson-bright); text-shadow: 0 0 8px var(--crimson); }
-        .c-iris-dark { color: var(--crimson-dark); }
-        .c-pupil { color: #000; }
-        .c-highlight { color: #fff; text-shadow: 0 0 10px #fff, 0 0 20px var(--crimson); }
-        .c-lash { color: var(--crimson-dark); text-shadow: 0 0 3px var(--crimson); }
-        .c-lash-thick { color: var(--crimson); text-shadow: 0 0 5px var(--crimson-bright); }
+        /* --- КЛАССЫ ЦВЕТОВ --- */
+        
+        /* Белок глаза */
+        .c-sclera {
+            color: var(--eye-white-base);
+            text-shadow: 0 0 3px rgba(255, 255, 255, 0.2);
+        }
+        
+        /* Тень на белке (края) */
+        .c-sclera-shadow {
+            color: var(--eye-white-shadow);
+            text-shadow: none;
+        }
 
-        /* Эффекты */
+        /* Радужка (Красная) */
+        .c-iris {
+            color: var(--crimson-mid);
+            text-shadow: 0 0 4px var(--crimson-dark);
+        }
+        
+        /* Радужка (Светлая) */
+        .c-iris-light {
+            color: var(--crimson-bright);
+            text-shadow: 0 0 8px var(--crimson-mid);
+        }
+        
+        /* Радужка (Темная, у зрачка) */
+        .c-iris-dark {
+            color: var(--crimson-dark);
+            text-shadow: none;
+        }
+
+        /* Зрачок */
+        .c-pupil {
+            color: #000;
+            text-shadow: none;
+        }
+
+        /* Блик */
+        .c-highlight {
+            color: #fff;
+            text-shadow: 0 0 10px #fff, 0 0 20px var(--crimson-bright);
+        }
+
+        /* Макияж (Стрелки) */
+        .c-lash {
+            color: var(--crimson-dark);
+            text-shadow: 0 0 4px var(--crimson-mid);
+        }
+        
+        /* Жирная стрелка */
+        .c-lash-thick {
+            color: var(--crimson-mid);
+            text-shadow: 0 0 6px var(--crimson-bright);
+        }
+
+        /* Атмосферные эффекты */
+        .ambient-glow {
+            position: absolute;
+            width: 60%;
+            height: 60%;
+            background: radial-gradient(circle, rgba(204, 0, 0, 0.1) 0%, transparent 60%);
+            filter: blur(60px);
+            z-index: 1;
+            pointer-events: none;
+            animation: pulse 5s infinite alternate;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.6; transform: scale(0.95); }
+            100% { opacity: 1; transform: scale(1.05); }
+        }
+
+        /* Сканлайны */
         .scanlines {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -70,267 +139,330 @@
             opacity: 0.5;
         }
 
-        .vignette {
+        /* Невидимый трекер зрачка */
+        .pupil-tracker {
             position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: radial-gradient(circle, transparent 30%, rgba(0,0,0,0.8) 100%);
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
             pointer-events: none;
+            opacity: 0;
             z-index: 4;
+            transition: width 0.1s, height 0.1s;
         }
 
-        .glow {
-            position: absolute;
-            width: 60%; height: 60%;
-            background: radial-gradient(circle, rgba(200,0,0,0.15) 0%, transparent 60%);
-            filter: blur(50px);
-            z-index: 1;
-            animation: pulse 5s infinite alternate;
-        }
-
-        @keyframes pulse {
-            0% { opacity: 0.5; transform: scale(0.9); }
-            100% { opacity: 1; transform: scale(1.1); }
-        }
     </style>
 </head>
 <body>
 
-    <div class="container" id="app">
-        <div class="glow"></div>
-        <div class="ascii" id="canvas"></div>
+    <div class="eye-container" id="eyeContainer">
+        <div class="ambient-glow"></div>
+        <div class="ascii-canvas" id="asciiCanvas"></div>
+        <div class="pupil-tracker" id="pupilTracker"></div>
         <div class="scanlines"></div>
-        <div class="vignette"></div>
     </div>
 
     <script>
-        const COLS = 160;
-        const ROWS = 80;
-        
-        const canvas = document.getElementById('canvas');
-        const app = document.getElementById('app');
+        // Наборы символов для разных зон
+        const CHARS_SCLERA = [' ', ' ', ' ', '.', ':', '-', '=', '+']; // Белок (много пустого места)
+        const CHARS_IRIS_MID = ['+', '=', '*', '%', '#'];
+        const CHARS_IRIS_DARK = ['.', ':', '-'];
+        const CHARS_LASH = ['/', '\\', '|', '^'];
 
-        // Состояние
+        const canvas = document.getElementById('asciiCanvas');
+        const container = document.getElementById('eyeContainer');
+        const pupilTracker = document.getElementById('pupilTracker');
+
         let mouseX = window.innerWidth / 2;
         let mouseY = window.innerHeight / 2;
         let lastMouseX = mouseX;
         let lastMouseY = mouseY;
+        let isHoveringPupil = false;
         
-        let targetX = 0, targetY = 0;
-        let currentX = 0, currentY = 0;
-        let pupilScale = 1.0;
-        let targetPupilScale = 1.0;
-        let isHovering = false;
+        let eyeCenterX = window.innerWidth / 2;
+        let eyeCenterY = window.innerHeight / 2;
+        let eyeRect = container.getBoundingClientRect();
+        
+        let pupilX = 0;
+        let pupilY = 0;
+        let currentPupilSize = 60; 
+        let targetPupilSize = 60;
 
-        // Параметры геометрии
-        const EYE_RX = 0.45;
-        const EYE_RY = 0.35;
-        const IRIS_R = 0.16;
-        const PUPIL_BASE = 0.06;
+        // Разрешение сетки (Высокое)
+        const cols = 150; 
+        const rows = 75;  
+        let charWidth = 0;
+        let charHeight = 0;
+        
+        // Константы формы (Фиксированная форма, не меняется от размера зрачка)
+        const EYE_RX = 0.46; // Ширина
+        const EYE_RY = 0.38; // Высота
+        const IRIS_FACTOR = 2.6;
 
-        function resize() {
-            const w = window.innerWidth;
-            const h = window.innerHeight;
-            const charW = w / COLS;
-            const charH = h / ROWS;
-
-            const fontSize = charH * 1.2;
+        function initGrid() {
+            eyeRect = container.getBoundingClientRect();
+            charWidth = eyeRect.width / cols;
+            charHeight = eyeRect.height / rows;
+            
+            const fontSize = charHeight * 1.2;
             canvas.style.fontSize = `${fontSize}px`;
-            canvas.style.lineHeight = `${charH}px`;
-            canvas.style.letterSpacing = `${charW - (fontSize * 0.6)}px`;
+            canvas.style.lineHeight = `${charHeight}px`;
+            
+            const letterSpacing = charWidth - (fontSize * 0.6); 
+            canvas.style.letterSpacing = `${letterSpacing}px`;
+
+            eyeCenterX = eyeRect.left + eyeRect.width / 2;
+            eyeCenterY = eyeRect.top + eyeRect.height / 2;
+            
+            // Базовый размер зрачка
+            currentPupilSize = eyeRect.height * 0.14;
+            targetPupilSize = currentPupilSize;
         }
 
-        window.addEventListener('resize', resize);
-        resize();
+        window.addEventListener('load', initGrid);
+        window.addEventListener('resize', initGrid);
+
+        function update() {
+            const rect = container.getBoundingClientRect();
+            eyeCenterX = rect.left + rect.width / 2;
+            eyeCenterY = rect.top + rect.height / 2;
+
+            // --- СЛЕЖЕНИЕ ---
+            const dx = mouseX - eyeCenterX;
+            const dy = mouseY - eyeCenterY;
+            const angle = Math.atan2(dy, dx);
+            const distance = Math.min(Math.hypot(dx, dy), 500); 
+
+            const maxOffset = eyeRect.width * 0.09; 
+            const targetOffsetX = Math.cos(angle) * Math.min(distance * 0.25, maxOffset);
+            const targetOffsetY = Math.sin(angle) * Math.min(distance * 0.25, maxOffset);
+
+            pupilX += (targetOffsetX - pupilX) * 0.15;
+            pupilY += (targetOffsetY - pupilY) * 0.15;
+
+            // --- РАЗМЕР ЗРАЧКА ---
+            const speed = Math.hypot(mouseX - lastMouseX, mouseY - lastMouseY);
+            let baseSize = eyeRect.height * 0.15; 
+
+            if (speed > 20) {
+                targetPupilSize = baseSize * 0.4; 
+            } else if (isHoveringPupil) {
+                targetPupilSize = baseSize * 0.3; 
+            } else {
+                targetPupilSize = baseSize; 
+            }
+            currentPupilSize += (targetPupilSize - currentPupilSize) * 0.1;
+
+            // Трекер
+            pupilTracker.style.left = `calc(50% + ${pupilX}px)`;
+            pupilTracker.style.top = `calc(50% + ${pupilY}px)`;
+            pupilTracker.style.width = `${currentPupilSize}px`;
+            pupilTracker.style.height = `${currentPupilSize}px`;
+
+            const pupilRect = pupilTracker.getBoundingClientRect();
+            const pupilCenterX = pupilRect.left + pupilRect.width / 2;
+            const pupilCenterY = pupilRect.top + pupilRect.height / 2;
+            const distToPupil = Math.hypot(mouseX - pupilCenterX, mouseY - pupilCenterY);
+            
+            if (distToPupil < currentPupilSize / 2 + 15) {
+                isHoveringPupil = true;
+            } else {
+                isHoveringPupil = false;
+            }
+
+            // --- ГЕНЕРАЦИЯ ---
+            let grid = [];
+            
+            const rX = eyeRect.width * EYE_RX;
+            const rY = eyeRect.height * EYE_RY;
+            const irisRadius = currentPupilSize * IRIS_FACTOR;
+            
+            // Блик (смещен влево-вверх)
+            const hX = pupilX - (currentPupilSize * 0.2);
+            const hY = pupilY - (currentPupilSize * 0.3);
+            const hRadius = currentPupilSize * 0.25;
+
+            for (let y = 0; y < rows; y++) {
+                let row = [];
+                for (let x = 0; x < cols; x++) {
+                    const px = (x - cols / 2) * charWidth;
+                    const py = (y - rows / 2) * charHeight;
+                    
+                    const normX = px / rX;
+                    const normY = py / rY;
+                    const dist = Math.hypot(normX, normY); 
+                    
+                    let char = ' ';
+                    let charClass = '';
+
+                    // ==========================================
+                    // ЗОНА ФОНА
+                    // ==========================================
+                    if (dist > 1.2) {
+                        // Легкий шум
+                        if (Math.random() > 0.995) {
+                            char = '.';
+                            charClass = 'c-sclera-shadow';
+                        }
+                    }
+                    // ==========================================
+                    // ЗОНА ВЕК (МАКИЯЖ)
+                    // ==========================================
+                    else if (dist > 1.0) {
+                        if (normY < 0) {
+                            // Верхнее веко (Стрелка)
+                            if (dist < 1.05) {
+                                char = Math.random() > 0.2 ? '/' : '\\';
+                                charClass = 'c-lash';
+                                
+                                // Утолщение (Кошачий глаз)
+                                if (Math.abs(normX) > 0.8) {
+                                    char = '@';
+                                    charClass = 'c-lash-thick';
+                                }
+                            } else {
+                                // Ресницы
+                                if (Math.random() > 0.4) {
+                                    char = '^';
+                                    charClass = 'c-lash';
+                                }
+                            }
+                        } else {
+                            // Нижнее веко
+                            if (dist < 1.02) {
+                                char = Math.random() > 0.5 ? '_' : '.';
+                                charClass = 'c-lash';
+                            }
+                        }
+                    }
+                    // ==========================================
+                    // ЗОНА ГЛАЗА (БЕЛОК + РАДУЖКА)
+                    // ==========================================
+                    else if (dist <= 1.0) {
+                        const pDx = px - pupilX;
+                        const pDy = py - pupilY;
+                        const distToPupil = Math.hypot(pDx, pDy);
+
+                        // --- БЕЛОК ---
+                        if (distToPupil > irisRadius) {
+                            // Расчет 3D сферы (тень к краям)
+                            const shade = Math.pow(dist, 4); 
+                            
+                            // Тень от верхнего века
+                            const topShadow = normY < -0.6 ? 0.3 : 0;
+                            const totalShade = shade + topShadow;
+
+                            if (totalShade > 0.8) {
+                                char = CHARS_SCLERA[5]; // Темный край
+                                charClass = 'c-sclera-shadow';
+                            } else if (totalShade > 0.5) {
+                                char = CHARS_SCLERA[3];
+                                charClass = 'c-sclera';
+                            } else {
+                                // Чистый белок
+                                if (Math.random() > 0.97) {
+                                    char = '.';
+                                    charClass = 'c-sclera';
+                                } else {
+                                    char = ' ';
+                                }
+                            }
+                        }
+                        
+                        // --- РАДУЖКА И ЗРАЧОК ---
+                        if (distToPupil < irisRadius) {
+                            
+                            const distToHighlight = Math.hypot(px - hX, py - hY);
+
+                            if (distToHighlight < hRadius) {
+                                // БЛИК
+                                char = '@';
+                                charClass = 'c-highlight';
+                            } 
+                            else if (distToPupil < currentPupilSize / 2) {
+                                // ЗРАЧОК (Черный)
+                                char = ' ';
+                                charClass = 'c-pupil';
+                                if (Math.random() > 0.98) {
+                                    char = '.';
+                                    charClass = 'c-pupil';
+                                }
+                            } 
+                            else {
+                                // РАДУЖКА (Красная)
+                                // Создаем градиент от темного к светлому
+                                const irisNorm = (distToPupil - currentPupilSize/2) / (irisRadius - currentPupilSize/2);
+                                
+                                // Текстура волокон
+                                const angleIris = Math.atan2(pDy, pDx);
+                                const fiberPattern = Math.sin(angleIris * 20) * 0.5 + 0.5;
+                                
+                                if (irisNorm < 0.3) {
+                                    // Внутреннее кольцо (темное)
+                                    char = CHARS_IRIS_DARK[Math.floor(Math.random() * CHARS_IRIS_DARK.length)];
+                                    charClass = 'c-iris-dark';
+                                } else if (irisNorm > 0.8) {
+                                    // Внешнее кольцо (яркое)
+                                    if (Math.random() + fiberPattern > 0.8) {
+                                        char = '#';
+                                    } else {
+                                        char = '+';
+                                    }
+                                    charClass = 'c-iris-light';
+                                } else {
+                                    // Основное поле радужки
+                                    if (Math.random() + fiberPattern > 1.0) {
+                                        char = CHARS_IRIS_MID[3]; // Темные волокна
+                                    } else {
+                                        char = CHARS_IRIS_MID[1]; // Красный фон
+                                    }
+                                    charClass = 'c-iris';
+                                }
+
+                                // Сетка
+                                if (Math.abs(pDx % 15) < 2 || Math.abs(pDy % 15) < 2) {
+                                    char = '|';
+                                    charClass = 'c-iris';
+                                }
+                            }
+                        }
+                    }
+
+                    // Обертка в span для цвета
+                    if (char !== ' ' && charClass !== '') {
+                        row.push(`<span class="${charClass}">${char}</span>`);
+                    } else {
+                        row.push(char);
+                    }
+                }
+                grid.push(row.join(''));
+            }
+            
+            canvas.innerHTML = grid.join('\n');
+            
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
+            requestAnimationFrame(update);
+        }
 
         // Ввод
         document.addEventListener('mousemove', (e) => {
             mouseX = e.clientX;
             mouseY = e.clientY;
         });
-        
+
         document.addEventListener('touchmove', (e) => {
-            if(e.touches.length > 0) {
+            if (e.touches.length > 0) {
                 mouseX = e.touches[0].clientX;
                 mouseY = e.touches[0].clientY;
-                e.preventDefault();
+                e.preventDefault(); 
             }
         }, { passive: false });
 
-        function loop() {
-            const time = Date.now() / 1000;
-            
-            // 1. Слежение
-            const cx = window.innerWidth / 2;
-            const cy = window.innerHeight / 2;
-            
-            let dx = (mouseX - cx) / cx;
-            let dy = (mouseY - cy) / cy;
-            
-            const dist = Math.hypot(dx, dy);
-            if (dist > 1) { dx /= dist; dy /= dist; }
-            
-            // Плавное смещение
-            targetX = dx * EYE_RX * 0.3;
-            targetY = dy * EYE_RY * 0.3;
-            currentX += (targetX - currentX) * 0.15;
-            currentY += (targetY - currentY) * 0.15;
+        requestAnimationFrame(update);
 
-            // 2. Размер зрачка
-            const speed = Math.hypot(mouseX - lastMouseX, mouseY - lastMouseY);
-            let baseScale = 1.0;
-            
-            if (speed > 20) baseScale = 0.5; // Испуг
-            if (isHovering) baseScale = 0.4; // Фокус
-            
-            targetPupilScale += (baseScale - targetPupilScale) * 0.2;
-            
-            // 3. Проверка наведения
-            const lx = dx / EYE_RX;
-            const ly = dy / EYE_RY;
-            const dPupil = Math.hypot(lx - currentX, ly - currentY);
-            isHovering = dPupil < IRIS_R * 0.9;
-
-            // 4. Рендер
-            let out = "";
-            const oCol = COLS / 2;
-            const oRow = ROWS / 2;
-            const cPR = PUPIL_BASE * targetPupilScale;
-
-            for (let y = 0; y < ROWS; y++) {
-                for (let x = 0; x < COLS; x++) {
-                    
-                    const nx = (x - oCol) / (oCol * EYE_RX);
-                    const ny = (y - oRow) / (oRow * EYE_RY);
-                    const r = Math.hypot(nx, ny);
-                    
-                    let char = " ";
-                    let cls = "";
-
-                    // --- ФОН ---
-                    if (r > 1.15) {
-                        if (Math.random() > 0.998) { char = "."; cls = "c-shadow"; }
-                    }
-                    // --- ВЕКИ ---
-                    else if (r > 0.95) {
-                        if (ny < 0) {
-                            // Верхнее веко (стрелка)
-                            if (r < 1.03) {
-                                char = "/";
-                                cls = "c-lash";
-                                // Утолщение (кошачий глаз)
-                                if (nx > 0.7) {
-                                    char = "@";
-                                    cls = "c-lash-thick";
-                                }
-                            } else {
-                                // Ресницы
-                                if (Math.random() > 0.5) { char = "^"; cls = "c-lash"; }
-                            }
-                        } else {
-                            // Нижнее веко
-                            if (r < 1.01) { char = "_"; cls = "c-lash"; }
-                        }
-                    }
-                    // --- ГЛАЗ ---
-                    else {
-                        const px = nx - currentX;
-                        const py = ny - currentY;
-                        const dIris = Math.hypot(px, py);
-
-                        // Освещение (сфера)
-                        // lightIntensity от 1 (светло) до 0 (тень)
-                        const lightDist = Math.hypot(nx + 0.5, ny + 0.5);
-                        const lightIntensity = Math.max(0, 1 - lightDist * 1.3);
-
-                        if (dIris < IRIS_R) {
-                            // --- РАДУЖКА ---
-                            if (dIris < cPR) {
-                                // Зрачок
-                                char = " ";
-                                cls = "c-pupil";
-                                
-                                // Блик
-                                const hlx = -cPR * 0.3;
-                                const hly = -cPR * 0.3;
-                                const dHl = Math.hypot(px - hlx, py - hly);
-                                if (dHl < cPR * 0.5) {
-                                    char = "@";
-                                    cls = "c-highlight";
-                                }
-                            } else {
-                                // Текстура радужки
-                                const angle = Math.atan2(py, px);
-                                const fiber = Math.sin(angle * 30) * 0.5 + 0.5;
-                                const irisNorm = (dIris - cPR) / (IRIS_R - cPR);
-                                
-                                let bright = 0;
-                                if (irisNorm < 0.2) bright = 0.3 + fiber * 0.2;
-                                else if (irisNorm > 0.8) bright = 0.9;
-                                else bright = 0.5 + fiber * 0.3;
-
-                                if (bright > 0.7) {
-                                    char = "#";
-                                    cls = "c-iris-bright";
-                                } else if (bright > 0.4) {
-                                    char = "*";
-                                    cls = "c-iris";
-                                } else {
-                                    char = "=";
-                                    cls = "c-iris-dark";
-                                }
-
-                                // Сетка
-                                if (Math.abs(px * 25) % 1 < 0.1) {
-                                    char = "|";
-                                    cls = "c-iris-dark";
-                                }
-                            }
-                        } else {
-                            // --- БЕЛОК ---
-                            // Затемнение к краям
-                            const edgeShade = Math.pow(r, 4);
-                            let bright = lightIntensity * (1 - edgeShade * 0.8);
-                            
-                            // Вены
-                            const vein = Math.sin(nx * 15) * Math.cos(ny * 15);
-                            if (vein > 0.8 && r > 0.5) bright *= 0.5;
-
-                            if (bright > 0.8) {
-                                char = " ";
-                                cls = "c-white";
-                            } else if (bright > 0.5) {
-                                char = ":";
-                                cls = "c-white";
-                            } else if (bright > 0.3) {
-                                char = "-";
-                                cls = "c-shadow";
-                            } else {
-                                char = "=";
-                                cls = "c-shadow";
-                            }
-                        }
-                    }
-
-                    // Сборка
-                    if (char !== " " && cls !== "") {
-                        out += `<span class="${cls}">${char}</span>`;
-                    } else {
-                        out += " ";
-                    }
-                }
-                out += "\n";
-            }
-
-            canvas.innerHTML = out;
-
-            // Сброс
-            lastMouseX = mouseX;
-            lastMouseY = mouseY;
-
-            requestAnimationFrame(loop);
-        }
-
-        loop();
     </script>
 </body>
 </html>
