@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Danganronpa ASCII Face</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  canvas{display:block}
+  #info{position:fixed;left:6px;bottom:4px;color:#f33;font:12px monospace}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="info"></div>
+<script>
+"use strict";
+const COLS=180, ROWS=100, IRIS=256;
+const RAMP=" .`^,:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const pack=(r,g,b)=>(((r|0)&240)<<16)|(((g|0)&240)<<8)|((b|0)&240);
+
+const canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+const info=document.getElementById('info');
+let W,H,cw,chh,mx=innerWidth/2,my=innerHeight/2;
+function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight;
+  cw=W/COLS;chh=H/ROWS;ctx.font=Math.max(6,Math.floor(chh))+'px monospace';ctx.textBaseline='top';}
+addEventListener('resize',resize);resize();
+
+// ── текстура радужки ──
+const iris=new Float32Array(IRIS*IRIS*3);
+for(let y=0;y<IRIS;y++)for(let x=0;x<IRIS;x++){
+  const dx=(x-IRIS/2)/(IRIS/2), dy=(y-IRIS/2)/(IRIS/2);
+  const d=Math.hypot(dx,dy), a=Math.atan2(dy,dx); let r=0,g=0,b=0;
+  if(d<=1){const ray=.6+.4*Math.sin(a*40+d*30), ring=.85+.15*Math.sin(d*60), f=Math.max(0,1-Math.pow(d,1.5));
+    r=(180+40*Math.sin(a*7+d*15))*ray*ring*f; g=(20+20*Math.sin(a*11+d*8))*ray*ring*f; b=(20+20*Math.cos(a*5+d*12))*ray*ring*f;}
+  const i=(y*IRIS+x)*3; iris[i]=r;iris[i+1]=g;iris[i+2]=b;
+}
+
+// ── компонент: глаз ──
+class Eye{
+  constructor(x,y,s){this.x=x;this.y=y;this.s=s;this.yaw=0;this.pitch=0;this.pupil=1;this.lid=.8;
+    this.blink=0;this.blinking=false;this.timer=Math.random()*2;this.next=2.5+Math.random()*2.5;this.expr=0;}
+  update(dt){
+    const dx=(mx-W/2)/(W/2), dy=(my-H/2)/(H/2);
+    this.yaw+=(clamp(dx*.4,-.4,.4)-this.yaw)*4*dt;
+    this.pitch+=(clamp(dy*.3,-.3,.3)-this.pitch)*4*dt;
+    const ex=(this.x+1)/2*W, ey=(this.y+1)/2*H, er=this.s*Math.min(W,H)/2;
+    const prox=Math.max(0,1-Math.hypot(mx-ex,my-ey)/Math.max(1,er)/2); // сужение при наведении
+    this.pupil+=(1+prox*1.2+this.expr*.8-this.pupil)*6*dt; this.pupil=clamp(this.pupil,.5,2.5);
+    this.timer+=dt;
+    if(!this.blinking&&this.timer>this.next){this.blinking=true;this.timer=0;this.next=2.5+Math.random()*2.5;}
+    if(this.blinking){this.blink=Math.min(this.blink+dt*10,1);if(this.blink>=1)this.blinking=false;}
+    else this.blink=Math.max(this.blink-dt*8,0);
+    this.lid=.8*(1-this.blink*.9);
+  }
+  render(cg,kg){
+    const ecx=(this.x+1)/2*COLS, ecy=(this.y+1)/2*ROWS, er=this.s*Math.min(COLS,ROWS)/2;
+    const r0=Math.max(0,ecy-er|0), r1=Math.min(rows=ROWS,Math.ceil(ecy+er));
+    const c0=Math.max(0,ecx-er|0), c1=Math.min(COLS,Math.ceil(ecx+er));
+    for(let r=r0;r<r1;r++)for(let c=c0;c<c1;c++){
+      const nx=(c-ecx)/er, ny=(r-ecy)/er, d=Math.hypot(nx,ny);
+      if(d>1)continue;
+      const lt=-.3+(1-this.lid)*.4, lb=.3-(1-this.lid)*.4;
+      if(ny<lt||ny>lb)continue;
+      const nx2=nx-this.yaw*.25, ny2=ny-this.pitch*.2, d2=Math.hypot(nx2,ny2), a2=Math.atan2(ny2,nx2);
+      const i=r*COLS+c;
+      if(d2<.2/this.pupil){cg[i]='█';kg[i]=0;continue;}
+      if(d2<.5){
+        const u=clamp(.5+Math.cos(a2)*d2,0,.999), v=clamp(.5+Math.sin(a2)*d2,0,.999);
+        const ti=((v*(IRIS-1)|0)*IRIS+(u*(IRIS-1)|0))*3;
+        const r=iris[ti],g=iris[ti+1],b=iris[ti+2];
+        cg[i]=RAMP[clamp((.3*r+.59*g+.11*b)/255*(RAMP.length-1)|0,0,RAMP.length-1)];
+        kg[i]=pack(r,g,b);
+      }else{
+        const base=(200-d*50)|0; let vein=0;
+        for(const va of[.3,1.1,2.2,3.5,4.8,5.7]){let vd=Math.abs(a2-va);vd=Math.min(vd,2*Math.PI-vd);
+          if(vd<.1)vein=Math.max(vein,(1-vd/.1)*150|0);}
+        const r=Math.min(255,base+vein), g=Math.max(0,base-80-vein);
+        cg[i]=RAMP[Math.max(1,(r+g+g)/3/255*(RAMP.length-1)|0)];
+        kg[i]=pack(r,g,g);
+      }
+    }
+  }
+}
+
+// ── компонент: лицо (сборка) ──
+const face={expr:0,glitch:0,brow:0,mouth:0,left:new Eye(-.35,-.15,.25),right:new Eye(.35,-.15,.25)};
+const cg=new Array(COLS*ROWS), kg=new Array(COLS*ROWS);
+
+function brows(){for(const bn of[-.35,.35]){
+  const bx=(bn+1)/2*COLS|0, by=(-.35-face.brow+1)/2*ROWS|0;
+  const bw=.3*COLS/2|0, bh=Math.max(1,.05*ROWS/2|0);
+  for(let r=by-bh;r<by+bh;r++)for(let c=bx-bw;c<bx+bw;c++){
+    if(r<0||r>=ROWS||c<0||c>=COLS)continue;
+    if(Math.hypot((c-bx)/bw,(r-by)/bh)<1){const i=r*COLS+c;cg[i]='█▓▒░'[Math.random()*4|0];kg[i]=pack(45,35,35);}}}}
+function nose(){const nx=COLS/2|0, ny=ROWS*.6|0, ns=Math.max(2,.08*Math.min(COLS,ROWS)/2|0);
+  for(let r=ny-ns;r<ny+ns;r++)for(let c=nx-ns/2;c<nx+ns/2;c++){
+    if(r<0||r>=ROWS||c<0||c>=COLS)continue;
+    if(Math.abs((r-ny)/ns)<.8){const i=r*COLS+c;cg[i]=':;Il!'[Math.random()*5|0];kg[i]=pack(120,100,100);}}}
+function mouth(){const mx2=COLS/2|0, my2=ROWS*.675|0, mw=.25*COLS/2|0, mh=Math.max(1,(.08+face.mouth*.1)*ROWS/2|0);
+  for(let r=my2-mh;r<my2+mh;r++)for(let c=mx2-mw;c<mx2+mw;c++){
+    if(r<0||r>=ROWS||c<0||c>=COLS)continue;
+    const d=Math.hypot((c-mx2)/mw,(r-my2)/mh);
+    if(d<1){const i=r*COLS+c;
+      if(face.mouth>.3&&d<.7){cg[i]='█';kg[i]=pack(40,0,0);}
+      else{cg[i]='Il!i><~+'[Math.random()*8|0];kg[i]=pack(180,80,80);}}}}
+function hair(){const cx=COLS/2, cy=ROWS/2;
+  for(let r=0;r<ROWS*.25;r++)for(let c=0;c<COLS;c++){
+    const nx=(c-cx)/cx, ny=(r-cy)/cy;
+    if(Math.hypot(nx,ny+.5)<.8+.2*Math.sin(nx*10)&&Math.random()<.7){
+      const i=r*COLS+c;cg[i]=RAMP[RAMP.length-1-(Math.random()*15|0)];kg[i]=pack(35,25,25);}}
+  for(const s of[-1,1])for(let r=ROWS*.15|0;r<ROWS*.6;r++)for(let c=COLS*(.5+s*.35)|0;c<COLS*(.5+s*.45);c++){
+    if(c>=0&&c<COLS&&Math.random()<.6){const i=r*COLS+c;cg[i]=RAMP[RAMP.length-1-(Math.random()*10|0)];kg[i]=pack(30,20,20);}}}
+function shadows(){const cx=COLS/2, cy=ROWS/2;
+  for(let r=ROWS*.2|0;r<ROWS*.7;r++)for(let c=COLS*.2|0;c<COLS*.8;c++){
+    const i=r*COLS+c; if(cg[i]!==' ')continue;
+    const nx=(c-cx)/cx, ny=(r-cy)/cy;
+    for(const ex of[-.35,.35]){const d=Math.hypot(nx-ex,ny+.15);
+      if(d>.25&&d<.4){const s=smooth(.25,.4,d);cg[i]=' .`^,:;'[Math.random()*7|0];kg[i]=pack(40*s,20*s,20*s);}}}}
+
+// ── вывод ──
+const cssCache=new Map();
+const css=p=>{let s=cssCache.get(p);if(!s){s=`rgb(${(p>>16)&255},${(p>>8)&255},${p&255})`;cssCache.set(p,s);}return s;};
+function draw(){
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const i=r*COLS+c; let ch=cg[i]; if(ch===' ')continue; let col=kg[i];
+    if(face.glitch>.3&&Math.random()<face.glitch*.2){ch=RAMP[Math.random()*RAMP.length|0];col=pack(Math.random()*255,Math.random()*60,Math.random()*60);}
+    ctx.fillStyle=css(col); ctx.fillText(ch,c*cw,r*chh);
+  }
+  info.textContent=`[DANGANRONPA ASCII] ${face.expr>.5?'SHOCKED':'NEUTRAL'} | glitch=${face.glitch.toFixed(2)} | SPACE=emotion G=glitch`;
+}
+
+let last=performance.now();
+addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+addEventListener('touchmove',e=>{mx=e.touches[0].clientX;my=e.touches[0].clientY;},{passive:true});
+addEventListener('keydown',e=>{if(e.code==='Space'){face.expr=1-face.expr;e.preventDefault();}if(e.key==='g')face.glitch=1;});
+addEventListener('mousedown',()=>face.glitch=1);
+function loop(t){
+  const dt=Math.min((t-last)/1000,.05); last=t;
+  face.left.expr=face.right.expr=face.expr;
+  face.left.update(dt); face.right.update(dt);
+  face.brow+=(face.expr*.3-face.brow)*2*dt;
+  face.mouth+=(face.expr*.6-face.mouth)*3*dt;
+  if(Math.random()<.01)face.glitch=.3+Math.random()*.5;
+  face.glitch=Math.max(0,face.glitch-dt*1.5);
+  cg.fill(' '); kg.fill(0);
+  face.left.render(cg,kg); face.right.render(cg,kg);
+  brows(); nose(); mouth(); hair(); shadows();
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
