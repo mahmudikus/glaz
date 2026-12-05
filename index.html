@@ -3,92 +3,202 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>CRIMSON — ASCII EYE</title>
+<title>CRIMSON EYE — 3D ASCII</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030303;color:#eee;font-family:Consolas,monospace}body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 48%,#190607 0,#080304 45%,#000 78%)}
-#stage{position:relative;width:min(100vw,1100px);height:min(100vh,760px);display:grid;place-items:center;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}
-.hud{position:absolute;left:16px;right:16px;top:14px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;color:#b9a9a9;font-size:11px;letter-spacing:2px;text-shadow:0 0 8px #a00}.hud b{color:#f1dede;font-weight:600}.bottom{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#725454;font-size:10px;letter-spacing:2px;pointer-events:none}.controls{position:absolute;right:14px;bottom:38px;display:flex;gap:7px}.controls button{background:#130809;border:1px solid #6d252b;color:#e7caca;border-radius:20px;padding:8px 12px;font:11px Consolas;letter-spacing:1px}button:active{background:#4a1118}
-@media(max-width:600px){.hud{font-size:9px;letter-spacing:1px}.bottom{font-size:8px}.controls button{font-size:9px;padding:7px 9px}}
+:root{--red:#a51624;--cyan:#1bb7a5;--fg:#d8d2d2}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020203;color:var(--fg);font-family:Consolas,Monaco,monospace}
+body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 48%,#16070a 0,#070306 52%,#000 100%)}
+#stage{position:relative;width:min(100vw,1280px);height:min(100vh,820px);overflow:hidden;background:#030304;isolation:isolate}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.hud{position:absolute;inset:12px 14px auto;display:flex;justify-content:space-between;gap:12px;font-size:10px;letter-spacing:1.6px;color:#9b8588;pointer-events:none;text-shadow:0 0 8px #a00}
+.hud strong{color:#f0d9dc;font-weight:700}.hud .right{text-align:right}
+.terminal{position:absolute;left:14px;right:14px;bottom:48px;color:#b8a9aa;font-size:9px;line-height:1.55;letter-spacing:.3px;text-shadow:0 0 7px #900;pointer-events:none;opacity:.78}
+.terminal .r{color:#e05260}.terminal .c{color:#36bdb0}
+.controls{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+button{background:rgba(15,5,8,.9);border:1px solid #69202a;color:#e7cdd0;border-radius:18px;padding:7px 10px;font:10px Consolas,monospace;letter-spacing:.8px}
+button:active{background:#54121b}
+#hint{position:absolute;left:14px;bottom:15px;font-size:9px;color:#765d61;letter-spacing:1px;pointer-events:none}
+@media(max-width:600px){.hud{font-size:8px;letter-spacing:.7px}.terminal{font-size:7px;bottom:55px}.controls{max-width:66%}button{font-size:8px;padding:6px 8px}#hint{font-size:7px;max-width:35%}}
 </style>
 </head>
 <body>
 <div id="stage">
- <canvas id="eye"></canvas>
- <div class="hud"><span><b>CRIMSON</b> / ANATOMICAL ASCII</span><span id="status">LIVE ● 60 FPS</span></div>
- <div class="bottom">MOVE YOUR FINGER · THE EYE IS WATCHING</div>
- <div class="controls"><button id="blink">BLINK</button><button id="pause">PAUSE</button><button id="fs">FULLSCREEN</button></div>
+<canvas id="eye"></canvas>
+<div class="hud"><div><strong>EYE : CRIMSON</strong> / 3D SPHERICAL ASCII</div><div class="right" id="status">[ ENGINE ONLINE ]<br>60 FPS · TRACKING</div></div>
+<div class="terminal" id="readout">
+<span class="r">[SHADER]</span> Gothic 3-tone Xerox Ramp | 12,432 glyphs<br>
+<span class="c">[MOUSE]</span> yaw: +0.00 · pitch: +0.00 · pupil: 1.00 · threat: 0.00<br>
+[RENDER] ANATOMICAL EYEBALL LAYERS / CHROMATIC ABERRATION / LIVE GLITCH
+</div>
+<div id="hint">MOVE / TOUCH TO LOOK · SPACE = BLINK</div>
+<div class="controls"><button id="blink">BLINK</button><button id="glitch">GLITCH: ON</button><button id="pause">PAUSE</button><button id="fs">FULLSCREEN</button></div>
 </div>
 <script>
 (()=>{
-const canvas=document.getElementById('eye'),ctx=canvas.getContext('2d',{alpha:false});
-const stage=document.getElementById('stage');
-const chars=' .,:;irsXA253hMHGS#9B&@';
-let W=0,H=0,cols=0,rows=0,cell=8,paused=false,blink=0,blinkTarget=0,lastBlink=0,t0=performance.now(),fps=60,frames=0,fpsTime=0;
-let tx=0,ty=0,mx=0,my=0,seed=12345;
-function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
-function resize(){const r=stage.getBoundingClientRect();W=Math.floor(r.width);H=Math.floor(r.height);canvas.width=Math.floor(W*devicePixelRatio);canvas.height=Math.floor(H*devicePixelRatio);ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);cell=W<600?6:8;cols=Math.ceil(W/cell);rows=Math.ceil(H/cell)}
+'use strict';
+const canvas=document.querySelector('#eye'),ctx=canvas.getContext('2d',{alpha:false});
+const stage=document.querySelector('#stage'),status=document.querySelector('#status'),readout=document.querySelector('#readout');
+const glyphs=' .,:;irsXA253hMHGS#9B&@';
+const bright=' .:-=+*#%@';
+let W=0,H=0,D=1,cell=7,cols=0,rows=0,paused=false,glitchOn=true;
+let yaw=0,pitch=0,targetYaw=0,targetPitch=0,blink=0,blinkTo=0,lastBlink=0;
+let pupil=1,pupilTarget=1,threat=0,t0=performance.now(),fps=60,frames=0,fpsAt=0,raf=0;
+let seed=92177,noise=[],particles=[],lastReadout=0;
+const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const smooth=(a,b,x)=>{let q=clamp((x-a)/(b-a),0,1);return q*q*(3-2*q)};
+function resize(){
+ const r=stage.getBoundingClientRect();W=r.width;H=r.height;D=Math.min(devicePixelRatio||1,1.7);
+ canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0);
+ cell=W<600?5.4:7;cols=Math.ceil(W/cell);rows=Math.ceil(H/cell);
+ noise=Array.from({length:Math.ceil(cols*rows*.32)},()=>({x:rand()*W,y:rand()*H,c:rand(),s:rand()}));
+ particles=Array.from({length:150},()=>({x:rand()*W,y:rand()*H,z:rand(),v:.08+rand()*.38}));
+}
 new ResizeObserver(resize).observe(stage);resize();
-function pointer(e){const r=canvas.getBoundingClientRect();tx=((e.clientX-r.left)/r.width-.5)*1.35;ty=((e.clientY-r.top)/r.height-.5)*1.1}
+function pointer(e){let r=canvas.getBoundingClientRect();targetYaw=clamp(((e.clientX-r.left)/r.width-.5)*1.55,-.78,.78);targetPitch=clamp(((e.clientY-r.top)/r.height-.5)*1.1,-.55,.55)}
 canvas.addEventListener('pointermove',pointer);canvas.addEventListener('pointerdown',pointer);
-function ellipse(x,y,rx,ry){return (x*x)/(rx*rx)+(y*y)/(ry*ry)}
-function smooth(a,b,x){let t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
-function draw(){if(paused)return;let now=performance.now(),t=now/1000,dt=Math.min(.04,(now-t0)/1000);t0=now;
- mx+=(tx-mx)*.075;my+=(ty-my)*.075;
- if(now-lastBlink>4200+Math.sin(t*.7)*1000){blinkTarget=1;lastBlink=now}
- blink+=(blinkTarget-blink)*.22;if(blink>.94&&blinkTarget===1)blinkTarget=0;
- let b=Math.max(0,blink),cx=W*.5,cy=H*.51,scale=Math.min(W/850,H/510),rx=Math.min(W*.39,390),ry=Math.min(H*.255,205);
- ctx.fillStyle='#030303';ctx.fillRect(0,0,W,H);
- // atmospheric red haze
- let haze=ctx.createRadialGradient(cx,cy,10,cx,cy,Math.max(W,H)*.7);haze.addColorStop(0,'rgba(75,5,12,.25)');haze.addColorStop(.55,'rgba(28,2,6,.12)');haze.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=haze;ctx.fillRect(0,0,W,H);
- // background ASCII noise and glitch fragments
- ctx.font=`${Math.max(6,cell-1)}px monospace`;ctx.textBaseline='middle';
- for(let i=0;i<Math.floor(cols*rows*.24);i++){let x=rand()*W,y=rand()*H;let d=Math.hypot((x-cx)/rx,(y-cy)/ry);if(d<1.18)continue;let ch=chars[Math.floor(rand()*chars.length)];let a=rand()*.35;ctx.fillStyle=rand()>.72?`rgba(190,35,45,${a})`:`rgba(205,205,205,${a*.75})`;ctx.fillText(ch,x,y)}
- // eye aperture, almond silhouette
- ctx.save();ctx.translate(cx,cy);ctx.scale(1,Math.max(.045,1-b*.96));
- ctx.shadowColor='#9c101d';ctx.shadowBlur=24;
- ctx.beginPath();ctx.moveTo(-rx,0);ctx.bezierCurveTo(-rx*.55,-ry*1.08,rx*.45,-ry*1.08,rx,0);ctx.bezierCurveTo(rx*.5,ry*1.05,-rx*.48,ry*1.05,-rx,0);ctx.closePath();ctx.fillStyle='#09090a';ctx.fill();ctx.shadowBlur=0;
- // fill eye with ASCII pixels clipped to shape
- ctx.save();ctx.clip();
- for(let y=-ry;y<=ry;y+=cell){for(let x=-rx;x<=rx;x+=cell){let nx=x/rx,ny=y/ry;let edge=Math.abs(ny)/(Math.sqrt(Math.max(.001,1-nx*nx))*.95);if(Math.abs(nx)>1||edge>1)continue;
- let ix=mx*.25,iy=my*.22,irx=rx*.43,iry=ry*.86;let dx=(x-ix*rx)/irx,dy=(y-iy*ry)/iry;let rr=Math.sqrt(dx*dx+dy*dy);
- let pupilX=mx*rx*.16,pupilY=my*ry*.13;let pd=Math.hypot(x-pupilX,y-pupilY);
- let radial=Math.atan2(dy,dx),fib=Math.sin(radial*39+rr*9+Math.sin(radial*7)*2),grain=Math.sin(x*.17+y*.23)*.5+Math.sin(y*.11-x*.08)*.35;
- let val=0,red=0;
- if(rr<1.0){val=.66+.17*fib+.08*grain;red=Math.pow(Math.max(0,Math.sin(radial*13+rr*18)),7)*.55;val-=smooth(.78,1.04,rr)*.22;}
- else {val=.83-.22*Math.abs(ny)+grain*.08;}
- if(pd<Math.min(rx,ry)*.205){val=.025+Math.max(0,1-pd/(Math.min(rx,ry)*.205))*.06;red=0}
- else if(pd<Math.min(rx,ry)*.23){val=.12;red=.08}
- // iris outer dark limbal ring
- if(rr>.91&&rr<1.02){val*=.42;red*=.4}
- // specular reflections
- let gl1=Math.hypot(x-pupilX-rx*.045,y-pupilY+ry*.08),gl2=Math.hypot(x-pupilX+rx*.055,y-pupilY-ry*.055);
- if(gl1<Math.min(rx,ry)*.055||gl2<Math.min(rx,ry)*.025)val=Math.max(val,.98);
- let ch=chars[Math.max(0,Math.min(chars.length-1,Math.floor(val*(chars.length-1))))];
- let alpha=.48+val*.52;let rrC=Math.floor(180+red*100),gg=Math.floor(180-red*125),bb=Math.floor(177-red*120);
- if(pd<Math.min(rx,ry)*.23){rrC=7;gg=5;bb=7;alpha=.98}
- ctx.fillStyle=`rgba(${rrC},${gg},${bb},${alpha})`;ctx.fillText(ch,x-cell*.4,y);
- if(red>.16&&rr>.45&&rr<.92){ctx.fillStyle=`rgba(190,18,28,${red*.65})`;ctx.fillText('.',x,y)}
+canvas.addEventListener('pointerleave',()=>{targetYaw=0;targetPitch=0});
+function pathEye(cx,cy,rx,ry){ctx.beginPath();ctx.moveTo(cx-rx,cy);ctx.bezierCurveTo(cx-rx*.53,cy-ry*1.12,cx+rx*.48,cy-ry*1.12,cx+rx,cy);ctx.bezierCurveTo(cx+rx*.52,cy+ry*1.1,cx-rx*.5,cy+ry*1.1,cx-rx,cy);ctx.closePath()}
+function ellipseNorm(x,y,cx,cy,rx,ry){return Math.sqrt(((x-cx)/rx)**2+((y-cy)/ry)**2)}
+function draw(){
+ if(paused)return;
+ const now=performance.now(),t=now/1000,dt=Math.min(.04,(now-t0)/1000);t0=now;
+ yaw+=(targetYaw-yaw)*.065;pitch+=(targetPitch-pitch)*.065;
+ if(now-lastBlink>4800+Math.sin(t*.53)*1150&&blinkTo===0){blinkTo=1;lastBlink=now}
+ blink+=(blinkTo-blink)*.24;if(blink>.94&&blinkTo===1)blinkTo=0;
+ pupilTarget=.96+Math.sin(t*.65)*.035+threat*.08;pupil+=(pupilTarget-pupil)*.025;
+ threat+=(.18+Math.sin(t*.21)*.12-threat)*.008;
+ const cx=W*.5,cy=H*.49,rx=Math.min(W*.405,500),ry=Math.min(H*.275,235);
+ ctx.fillStyle='#020203';ctx.fillRect(0,0,W,H);
+ // deep red atmosphere, like the source video
+ let bg=ctx.createRadialGradient(cx,cy,10,cx,cy,Math.max(W,H)*.72);
+ bg.addColorStop(0,'rgba(90,5,14,.28)');bg.addColorStop(.42,'rgba(36,3,9,.18)');bg.addColorStop(1,'rgba(0,0,0,0)');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ // broken ASCII field behind the eye
+ ctx.font=`${cell}px monospace`;ctx.textBaseline='middle';
+ for(let i=0;i<noise.length;i++){
+  let n=noise[i],x=n.x+Math.sin(t*.3+i)*2,y=n.y+Math.cos(t*.23+i)*2;
+  let d=ellipseNorm(x,y,cx,cy,rx*1.17,ry*1.45);if(d<1.04)continue;
+  let flick=.3+.7*Math.abs(Math.sin(t*1.7+i*3));
+  ctx.fillStyle=n.c>.77?`rgba(190,22,37,${.12*flick})`:`rgba(220,215,216,${.18*flick})`;
+  ctx.fillText(glyphs[(i+Math.floor(t*3))%glyphs.length],x,y);
+ }
+ // floating data fragments / digital debris
+ for(let i=0;i<particles.length;i++){let p=particles[i];p.y+=p.v*(.5+threat);if(p.y>H){p.y=-4;p.x=rand()*W}
+  if(i%3===0){ctx.fillStyle=`rgba(190,25,42,${.12+p.z*.16})`;ctx.fillRect(p.x,p.y,1+p.z*2,1)}
+ }
+ // face / socket shadow
+ ctx.save();ctx.translate(cx,cy);
+ ctx.shadowColor='#9b0715';ctx.shadowBlur=34;
+ ctx.beginPath();ctx.ellipse(0,0,rx*1.09,ry*1.43,0,0,Math.PI*2);ctx.fillStyle='rgba(8,3,5,.96)';ctx.fill();ctx.shadowBlur=0;
+ // surrounding dark skin, textured with ASCII
+ ctx.save();ctx.beginPath();ctx.ellipse(0,0,rx*1.075,ry*1.37,0,0,Math.PI*2);ctx.clip();
+ for(let y=-ry*1.38;y<ry*1.38;y+=cell){for(let x=-rx*1.1;x<rx*1.1;x+=cell){
+  let q=ellipseNorm(x,y,0,0,rx*1.07,ry*1.36);if(q>1)continue;
+  let ridge=Math.sin(x*.035+y*.052+Math.sin(y*.02)*2),grain=Math.sin(x*.13)*Math.cos(y*.17);
+  let vein=Math.pow(Math.max(0,Math.sin(x*.027+y*.043+t*.12)),12);
+  let v=clamp(.16+(.35*(1-q))+ridge*.08+grain*.04+vein*.18,0,1);
+  let ch=glyphs[Math.floor(v*(glyphs.length-1))];
+  let red=vein*.5+Math.max(0,1-q)*.12;
+  ctx.fillStyle=`rgba(${Math.floor(105+red*130)},${Math.floor(100-red*80)},${Math.floor(105-red*90)},${.24+v*.38})`;ctx.fillText(ch,x,y);
  }}
  ctx.restore();
- // radial red iris vessels
- ctx.globalCompositeOperation='screen';for(let i=0;i<44;i++){let a=i*Math.PI*2/44+Math.sin(t*.3+i)*.035;let r1=Math.min(rx,ry)*.22,r2=Math.min(rx,ry)*(.38+.04*Math.sin(i*4));ctx.beginPath();ctx.moveTo(mx*rx*.16+Math.cos(a)*r1,my*ry*.13+Math.sin(a)*r1);ctx.quadraticCurveTo(Math.cos(a+.06)*r2*.72,Math.sin(a+.06)*r2*.72,Math.cos(a)*r2,Math.sin(a)*r2);ctx.strokeStyle=`rgba(175,20,30,${.12+.13*(i%3===0)})`;ctx.lineWidth=i%4===0?2:1;ctx.stroke()}ctx.globalCompositeOperation='source-over';
- // eyelid outlines
- ctx.lineWidth=Math.max(2,cell*.65);ctx.strokeStyle='rgba(5,4,5,.98)';ctx.beginPath();ctx.moveTo(-rx,0);ctx.bezierCurveTo(-rx*.55,-ry*1.08,rx*.45,-ry*1.08,rx,0);ctx.stroke();ctx.beginPath();ctx.moveTo(-rx,0);ctx.bezierCurveTo(-rx*.48,ry*1.05,rx*.5,ry*1.05,rx,0);ctx.stroke();
- ctx.lineWidth=1.5;ctx.strokeStyle='rgba(175,35,43,.48)';ctx.beginPath();ctx.moveTo(-rx*.98,-2);ctx.bezierCurveTo(-rx*.5,-ry*1.12,rx*.48,-ry*1.12,rx*.98,-2);ctx.stroke();
+ // eyeball aperture and spherical sclera
+ const lidScale=Math.max(.025,1-blink*.985);
+ ctx.save();ctx.scale(1,lidScale);
+ pathEye(0,0,rx,ry);
+ ctx.fillStyle='#050608';ctx.shadowColor='#b51b28';ctx.shadowBlur=25;ctx.fill();ctx.shadowBlur=0;ctx.save();ctx.clip();
+ // spherical sclera base shading
+ let sphere=ctx.createRadialGradient(-rx*.12,-ry*.22,ry*.04,0,0,rx*.92);
+ sphere.addColorStop(0,'#e5e0df');sphere.addColorStop(.38,'#aaa7a8');sphere.addColorStop(.72,'#555052');sphere.addColorStop(1,'#09080b');
+ ctx.fillStyle=sphere;ctx.fillRect(-rx,-ry,rx*2,ry*2);
+ // spherical light falloff and red capillaries, rasterized as dense glyphs
+ const irx=rx*.43,iry=ry*.78,ix=yaw*rx*.19,iy=pitch*ry*.19;
+ for(let y=-ry;y<=ry;y+=cell){for(let x=-rx;x<=rx;x+=cell){
+  let nx=x/rx,ny=y/ry,shape=Math.abs(ny)/(Math.sqrt(Math.max(.001,1-nx*nx))*1.02);
+  if(Math.abs(nx)>1||shape>1)continue;
+  let dx=(x-ix)/irx,dy=(y-iy)/iry,r=Math.sqrt(dx*dx+dy*dy),ang=Math.atan2(dy,dx);
+  let radial=Math.sin(ang*54+r*8+Math.sin(ang*9)*2),fib=Math.sin(ang*97+r*13)*.5;
+  let grain=Math.sin(x*.12+y*.16)*.5+Math.sin(y*.19-x*.08)*.25;
+  let scleraLight=.7-.28*Math.abs(ny)+.12*Math.cos(nx*2);
+  let val,red=0;
+  if(r<1.08){
+   val=.69+.13*radial+.09*fib+.06*grain;
+   let fibers=Math.pow(Math.max(0,Math.sin(ang*31+Math.sin(ang*7)*2+r*18)),5);
+   red=fibers*(.22+.25*Math.sin(r*9+t*.35)**2);
+   val-=smooth(.86,1.09,r)*.28;
+  }else{val=scleraLight+grain*.07;red=Math.pow(Math.max(0,Math.sin(ang*8+x*.015+y*.01)),13)*.3}
+  // radial iris edge and limbal ring
+  if(r>.96&&r<1.075){val*=.36;red*=.5}
+  // huge deep pupil with soft edge
+  const pr=ry*.255*pupil, pd=Math.hypot(x-ix*.72,y-iy*.72);
+  if(pd<pr){val=.008+Math.max(0,1-pd/pr)*.035;red=0}
+  else if(pd<pr*1.12){val=.13;red=.1}
+  // specular highlights on cornea
+  let hi1=Math.hypot(x-ix*.72-rx*.045,y-iy*.72+ry*.105),hi2=Math.hypot(x-ix*.72+rx*.065,y-iy*.72-ry*.045);
+  if(hi1<ry*.047)val=Math.max(val,.99);if(hi2<ry*.022)val=Math.max(val,.98);
+  val=clamp(val,0,1);let ch=glyphs[Math.floor(val*(glyphs.length-1))];
+  let R=Math.floor(190+red*90),G=Math.floor(190-red*135),B=Math.floor(190-red*130),a=.48+val*.46;
+  if(pd<pr*1.12){R=7;G=5;B=8;a=.99}
+  ctx.fillStyle=`rgba(${R},${G},${B},${a})`;ctx.fillText(ch,x-cell*.38,y);
+  if(red>.12&&r>.34&&r<1.03){ctx.fillStyle=`rgba(190,15,29,${red*.62})`;ctx.fillText('.',x+1,y)}
+ }}
+ // radial iris filaments, red and charcoal, over the glyph layer
+ const pupilR=ry*.255*pupil;
+ for(let i=0;i<190;i++){
+  let a=i*Math.PI*2/190,inner=pupilR*1.04,outer=ry*(.57+.12*Math.sin(i*7.13));
+  let bend=Math.sin(i*2.31+t*.2)*.025;
+  ctx.beginPath();ctx.moveTo(ix*.72+Math.cos(a)*inner,iy*.72+Math.sin(a)*inner);
+  ctx.quadraticCurveTo(ix*.72+Math.cos(a+bend)*outer*.72,iy*.72+Math.sin(a+bend)*outer*.72,ix*.72+Math.cos(a)*outer,iy*.72+Math.sin(a)*outer);
+  ctx.strokeStyle=i%4===0?`rgba(160,12,26,${.2+.16*Math.sin(i)})`:`rgba(35,20,25,${.13+.1*Math.cos(i)})`;
+  ctx.lineWidth=i%7===0?1.7:.7;ctx.stroke();
+ }
+ // iris circumference
+ ctx.beginPath();ctx.ellipse(ix,iy,irx*1.03,iry*1.03,0,0,Math.PI*2);ctx.strokeStyle='rgba(15,8,12,.9)';ctx.lineWidth=5;ctx.stroke();
+ ctx.beginPath();ctx.ellipse(ix,iy,irx*.98,iry*.98,0,0,Math.PI*2);ctx.strokeStyle='rgba(160,18,31,.55)';ctx.lineWidth=2;ctx.stroke();
+ // corneal shine
+ let shine=ctx.createRadialGradient(-rx*.12,-ry*.22,1,-rx*.12,-ry*.22,ry*.2);shine.addColorStop(0,'rgba(255,255,255,.25)');shine.addColorStop(1,'rgba(255,255,255,0)');
+ ctx.fillStyle=shine;ctx.fillRect(-rx,-ry,rx*2,ry*2);
  ctx.restore();
- // scanlines and occasional glitch bars
- ctx.fillStyle='rgba(0,0,0,.13)';for(let y=0;y<H;y+=3)ctx.fillRect(0,y,W,1);
- if(Math.random()<.09){let gy=rand()*H;ctx.fillStyle=`rgba(150,10,20,${.08+rand()*.12})`;ctx.fillRect(0,gy,W,1+rand()*5)}
- // subtle vignette
- let vg=ctx.createRadialGradient(cx,cy,Math.min(W,H)*.2,cx,cy,Math.max(W,H)*.72);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
- frames++;if(now-fpsTime>1000){fps=Math.round(frames*1000/(now-fpsTime));frames=0;fpsTime=now;document.getElementById('status').textContent=`LIVE ● ${fps} FPS`}
- requestAnimationFrame(draw)
+ // eyelid rims: heavy black outline, red wet line
+ ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.beginPath();ctx.moveTo(-rx,0);ctx.bezierCurveTo(-rx*.56,-ry*1.12,rx*.48,-ry*1.12,rx,0);
+ ctx.strokeStyle='#050407';ctx.lineWidth=cell*2.1;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-rx,0);ctx.bezierCurveTo(-rx*.52,ry*1.08,rx*.5,ry*1.08,rx,0);
+ ctx.strokeStyle='#050407';ctx.lineWidth=cell*2.4;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-rx*.98,-2);ctx.bezierCurveTo(-rx*.52,-ry*1.14,rx*.5,-ry*1.14,rx*.98,-2);
+ ctx.strokeStyle='rgba(155,20,32,.7)';ctx.lineWidth=2;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-rx*.96,3);ctx.bezierCurveTo(-rx*.5,ry*1.1,rx*.5,ry*1.1,rx*.96,3);
+ ctx.strokeStyle='rgba(95,10,22,.8)';ctx.lineWidth=2;ctx.stroke();
+ // lashes / torn gothic strokes
+ for(let i=0;i<48;i++){let q=i/47,x=(q-.5)*rx*1.8,y=-ry*(.5+.42*Math.sin(q*Math.PI));ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+(q-.5)*18,y-ry*.12,x+(q-.5)*28,y-ry*(.18+.1*rand()));ctx.strokeStyle=`rgba(5,3,6,${.45+rand()*.45})`;ctx.lineWidth=1+rand()*2;ctx.stroke()}
+ ctx.restore();
+ // chromatic aberration / horizontal glitch slices
+ if(glitchOn){
+  if(Math.sin(t*1.31)> .91){let gy=cy+(rand()-.5)*ry*1.7,gh=2+rand()*10,off=(rand()-.5)*18;
+   ctx.save();ctx.globalCompositeOperation='screen';ctx.fillStyle='rgba(0,220,190,.18)';ctx.fillRect(0,gy,W,gh);ctx.fillStyle='rgba(230,0,35,.2)';ctx.fillRect(off,gy+gh,W,2);ctx.restore()}
+  ctx.globalCompositeOperation='screen';
+  ctx.strokeStyle='rgba(0,190,170,.18)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(cx-2,cy,rx*.99,ry*.99,0,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='rgba(210,0,30,.22)';ctx.beginPath();ctx.ellipse(cx+2,cy,rx*.99,ry*.99,0,0,Math.PI*2);ctx.stroke();
+  ctx.globalCompositeOperation='source-over';
+ }
+ // scanlines and vignette
+ ctx.fillStyle='rgba(0,0,0,.15)';for(let y=0;y<H;y+=3)ctx.fillRect(0,y,W,1);
+ let vig=ctx.createRadialGradient(cx,cy,Math.min(W,H)*.17,cx,cy,Math.max(W,H)*.75);vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,'rgba(0,0,0,.78)');ctx.fillStyle=vig;ctx.fillRect(0,0,W,H);
+ if(glitchOn&&rand()<.055){let gy=rand()*H;ctx.fillStyle=`rgba(170,8,25,${.08+rand()*.12})`;ctx.fillRect(0,gy,W,1+rand()*5)}
+ frames++;if(now-fpsAt>1000){fps=Math.round(frames*1000/(now-fpsAt));frames=0;fpsAt=now;status.innerHTML=`[ ENGINE ONLINE ]<br>${fps} FPS · TRACKING`}
+ if(now-lastReadout>120){lastReadout=now;readout.innerHTML=`<span class="r">[SHADER]</span> Gothic 3-tone Xerox Ramp | ${Math.round(cols*rows).toLocaleString('en-US')} glyphs<br><span class="c">[MOUSE]</span> yaw: ${yaw.toFixed(2)} · pitch: ${pitch.toFixed(2)} · pupil: ${pupil.toFixed(2)} · threat: ${threat.toFixed(2)}<br>[RENDER] ANATOMICAL EYEBALL / CHROMATIC ABERRATION / LIVE GLITCH`}
+ }
+ raf=requestAnimationFrame(draw);
 }
-requestAnimationFrame(draw);
-document.getElementById('blink').onclick=()=>{blinkTarget=1;lastBlink=performance.now()};
-document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'RESUME':'PAUSE';if(!paused){t0=performance.now();requestAnimationFrame(draw)}};
-document.getElementById('fs').onclick=()=>{if(!document.fullscreenElement)stage.requestFullscreen?.();else document.exitFullscreen?.()};
-window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();blinkTarget=1;lastBlink=performance.now()}if(e.key==='p'||e.key==='P')document.getElementById('pause').click()});
+raf=requestAnimationFrame(draw);
+function forceBlink(){blinkTo=1;lastBlink=performance.now()}
+document.querySelector('#blink').onclick=forceBlink;
+document.querySelector('#glitch').onclick=e=>{glitchOn=!glitchOn;e.currentTarget.textContent='GLITCH: '+(glitchOn?'ON':'OFF')};
+document.querySelector('#pause').onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?'RESUME':'PAUSE';if(!paused){t0=performance.now();raf=requestAnimationFrame(draw)}else cancelAnimationFrame(raf)};
+document.querySelector('#fs').onclick=()=>{if(!document.fullscreenElement)stage.requestFullscreen?.();else document.exitFullscreen?.()};
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();forceBlink()}if(e.key.toLowerCase()==='p')document.querySelector('#pause').click();if(e.key.toLowerCase()==='g')document.querySelector('#glitch').click()});
 })();
 </script>
 </body>
