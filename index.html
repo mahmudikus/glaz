@@ -3,29 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Crimson Gothic Eye - 3D ASCII Engine</title>
+    <title>CRIMSON EYE :: MATRIX TERMINAL</title>
     <style>
         :root {
             --bg: #000000;
+            /* Жесткая палитра для высокого контраста */
+            --w-white: #e6e6e6;
+            --w-dim: #808080;
+            --w-dark: #1a1a1a;
             
-            /* Палитра: от темно-серого до кровавого */
-            --sclera-shadow: #050505;
-            --sclera-dark: #1a1a1a;
-            --sclera-mid: #404040;
-            --sclera-light: #737373;
+            --i-red: #ff0000;
+            --i-bright: #ff4d4d;
+            --i-dark: #660000;
+            --i-black: #1a0000;
             
-            --vein-dark: #2b0000;
-            --vein-light: #5c0000;
-            
-            --iris-edge: #ff0000;
-            --iris-blood: #990000;
-            --iris-bright: #ff3333;
-            --iris-void: #1a0000;
-            
-            --pupil: #000000;
-            --highlight: #ffffff;
-            --lash: #0a0000;
-            --lash-glow: #990000;
+            --lash: #000000;
+            --lash-glow: #ff0000;
         }
 
         body, html {
@@ -41,7 +34,6 @@
         .container {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             display: flex; justify-content: center; align-items: center;
-            /* Скрываем курсор для погружения */
             cursor: none; 
         }
 
@@ -57,330 +49,205 @@
             pointer-events: none;
             white-space: pre;
             font-weight: 900;
-            /* Жесткое, пересвеченное красное свечение */
+            /* Мощное свечение */
             text-shadow: 
-                0 0 3px rgba(255, 0, 0, 0.8),
-                0 0 8px rgba(150, 0, 0, 0.6);
-            /* Контраст для "матричного" эффекта */
-            filter: contrast(2.5) brightness(1.2);
+                0 0 2px rgba(255, 0, 0, 1),
+                0 0 6px rgba(200, 0, 0, 0.8);
+            /* Экстремальный контраст */
+            filter: contrast(3) brightness(1.2);
             z-index: 2;
             will-change: contents;
             font-kerning: none;
             text-rendering: optimizeSpeed;
             text-align: left;
             -webkit-font-smoothing: none; 
+            /* Сетка для эффекта терминала */
+            background-image: 
+                linear-gradient(rgba(255, 0, 0, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 0, 0, 0.05) 1px, transparent 1px);
+            background-size: 4px 4px;
         }
 
-        /* =========================================
-           АТМОСФЕРНЫЕ ОВЕРЛЕИ
-           ========================================= */
-        
-        .noise-overlay {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: url('data:image/svg+xml;utf8,<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="4" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23n)" opacity="0.25"/></svg>');
-            pointer-events: none; z-index: 5; mix-blend-mode: overlay;
-        }
-
+        /* Сканлайны */
         .scanlines {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: linear-gradient(to bottom, rgba(0,0,0,0) 50%, rgba(0,0,0,0.7) 50%);
-            background-size: 100% 4px;
-            pointer-events: none; z-index: 6; opacity: 0.8;
+            background: linear-gradient(to bottom, rgba(0,0,0,0) 50%, rgba(0,0,0,0.9) 50%);
+            background-size: 100% 3px;
+            pointer-events: none; z-index: 6; opacity: 0.9;
+        }
+        
+        /* Шум */
+        .noise {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: url('data:image/svg+xml;utf8,<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3"/></filter><rect width="100%" height="100%" filter="url(%23n)" opacity="0.3"/></svg>');
+            pointer-events: none; z-index: 5; mix-blend-mode: screen;
         }
 
+        /* Виньетка */
         .vignette {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: radial-gradient(circle, transparent 15%, rgba(0,0,0,0.95) 100%);
+            background: radial-gradient(circle, transparent 30%, #000000 100%);
             pointer-events: none; z-index: 4;
         }
-
-        .pulse-glow {
-            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            width: 70vmin; height: 70vmin;
-            background: radial-gradient(circle, rgba(200, 0, 0, 0.12) 0%, transparent 60%);
-            filter: blur(40px); z-index: 1; pointer-events: none;
-            animation: pulse 3s infinite alternate ease-in-out;
-        }
-
-        @keyframes pulse {
-            0% { opacity: 0.6; transform: translate(-50%, -50%) scale(0.95); }
-            100% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
-        }
-
     </style>
 </head>
 <body>
 
     <div class="container">
-        <div class="pulse-glow"></div>
         <div class="canvas-wrapper">
             <div class="ascii-canvas" id="canvas"></div>
         </div>
         <div class="vignette"></div>
-        <div class="noise-overlay"></div>
+        <div class="noise"></div>
         <div class="scanlines"></div>
     </div>
 
     <script>
-        /**
-         * ==========================================
-         * ЯДРО СИСТЕМЫ: ASCII 3D SHADER ENGINE
-         * ==========================================
-         */
-        
-        class MathUtils {
-            // Линейная интерполяция
-            static lerp(a, b, t) { return a + (b - a) * t; }
-            
-            // Ограничение значения
-            static clamp(val, min, max) { return Math.min(Math.max(val, min), max); }
-            
-            // Генератор псевдослучайных чисел (для детерминированного шума)
-            static hash(x, y) {
-                let n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-                return n - Math.floor(n);
-            }
+        const COLS = 180; 
+        const ROWS = 180; 
 
-            // Плавный шум (для вен и текстур)
-            static noise(x, y) {
-                let ix = Math.floor(x);
-                let iy = Math.floor(y);
-                let fx = x - ix;
-                let fy = y - iy;
-                
-                let a = MathUtils.hash(ix, iy);
-                let b = MathUtils.hash(ix + 1, iy);
-                let c = MathUtils.hash(ix, iy + 1);
-                let d = MathUtils.hash(ix + 1, iy + 1);
-                
-                let ux = fx * fx * (3 - 2 * fx);
-                let uy = fy * fy * (3 - 2 * fy);
-                
-                return MathUtils.lerp(
-                    MathUtils.lerp(a, b, ux),
-                    MathUtils.lerp(c, d, ux),
-                    uy
-                );
-            }
+        const canvas = document.getElementById('canvas');
+        const wrapper = document.querySelector('.canvas-wrapper');
 
-            // Фрактальный шум (сумма октав)
-            static fbm(x, y) {
-                let value = 0;
-                let amplitude = 0.5;
-                let frequency = 1.0;
-                for (let i = 0; i < 4; i++) {
-                    value += amplitude * MathUtils.noise(x * frequency, y * frequency);
-                    frequency *= 2.0;
-                    amplitude *= 0.5;
-                }
-                return value;
-            }
+        const C = {
+            wW: 'var(--w-white)', wD: 'var(--w-dim)', wK: 'var(--w-dark)',
+            iR: 'var(--i-red)', iB: 'var(--i-bright)', iD: 'var(--i-dark)', iK: 'var(--i-black)',
+            l: 'var(--lash)', lG: 'var(--lash-glow)', h: '#ffffff', p: '#000000'
+        };
+
+        // Простой шум для вен и грязи
+        function noise(x, y) {
+            let n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+            return n - Math.floor(n);
         }
 
-        class AsciiEyeRenderer {
-            constructor(canvasId, wrapperSelector) {
-                this.canvas = document.getElementById(canvasId);
-                this.wrapper = document.querySelector(wrapperSelector);
-                
-                // Разрешение сетки (Баланс детализации и FPS)
-                this.COLS = 200;
-                this.ROWS = 200;
-                
-                // Константы геометрии (в нормализованных координатах)
-                this.EYE_W = 0.48;
-                this.EYE_H = 0.36;
-                this.IRIS_R = 0.18;
-                this.PUPIL_R = 0.06;
-                
-                // Палитра цветов (соответствует CSS)
-                this.COLORS = {
-                    wS: 'var(--sclera-shadow)', wD: 'var(--sclera-dark)', 
-                    wM: 'var(--sclera-mid)', wL: 'var(--sclera-light)',
-                    vD: 'var(--vein-dark)', vL: 'var(--vein-light)',
-                    iE: 'var(--iris-edge)', iB: 'var(--iris-blood)', 
-                    iBr: 'var(--iris-bright)', iV: 'var(--iris-void)',
-                    p: 'var(--pupil)', h: 'var(--highlight)',
-                    l: 'var(--lash)', lG: 'var(--lash-glow)'
-                };
-                
-                this.init();
-            }
+        function render() {
+            const w = wrapper.clientWidth;
+            const h = wrapper.clientHeight;
+            
+            const charW = w / COLS;
+            const charH = h / ROWS;
 
-            init() {
-                this.resize();
-                window.addEventListener('resize', () => this.resize());
-                this.render();
-            }
+            const fontSize = charH * 1.15;
+            canvas.style.fontSize = `${fontSize}px`;
+            canvas.style.lineHeight = `${charH}px`;
+            canvas.style.letterSpacing = `${charW - (fontSize * 0.6)}px`;
 
-            resize() {
-                const w = this.wrapper.clientWidth;
-                const h = this.wrapper.clientHeight;
-                this.charW = w / this.COLS;
-                this.charH = h / this.ROWS;
+            // Геометрия
+            const EYE_W = 0.5;
+            const EYE_H = 0.4;
+            const IRIS_R = 0.2;
+            const PUPIL_R = 0.06;
 
-                const fontSize = this.charH * 1.15;
-                this.canvas.style.fontSize = `${fontSize}px`;
-                this.canvas.style.lineHeight = `${this.charH}px`;
-                
-                // Точная подгонка ширины для Courier New
-                const actualCharW = fontSize * 0.6;
-                this.canvas.style.letterSpacing = `${this.charW - actualCharW}px`;
-            }
+            let output = "";
 
-            // Основная функция рендеринга одного кадра
-            render() {
-                const w = this.wrapper.clientWidth;
-                const h = this.wrapper.clientHeight;
-                const cx = w / 2;
-                const cy = h / 2;
-                
-                let output = "";
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    const nx = (x - COLS / 2) / (COLS / 2) / EYE_W;
+                    const ny = (y - ROWS / 2) / (ROWS / 2) / EYE_H;
+                    
+                    // Форма (Острая с боков)
+                    let dist = ny < 0 ? Math.hypot(nx, ny * 1.4) : Math.hypot(nx, ny * 0.9);
 
-                // Кэшируем значения для скорости
-                const cosTable = [];
-                const sinTable = [];
-                for (let i = 0; i < 360; i++) {
-                    cosTable[i] = Math.cos(i * Math.PI / 180);
-                    sinTable[i] = Math.sin(i * Math.PI / 180);
-                }
+                    let char = " ";
+                    let color = "";
 
-                for (let y = 0; y < this.ROWS; y++) {
-                    for (let x = 0; x < this.COLS; x++) {
-                        // Координаты от центра (-1..1)
-                        const nx = (x - this.COLS / 2) / (this.COLS / 2) / this.EYE_W;
-                        const ny = (y - this.ROWS / 2) / (this.ROWS / 2) / this.EYE_H;
-                        
-                        // Расстояние от центра (эллипс)
-                        const dist = Math.hypot(nx, ny);
-                        
-                        // Форма глаза (асимметричная)
-                        const eyeShape = ny < 0 ? Math.hypot(nx, ny * 1.35) : Math.hypot(nx, ny * 0.9);
-
-                        let char = " ";
-                        let color = "";
-
-                        // ==========================================
-                        // СЛОЙ 1: ЗА ПРЕДЕЛАМИ ГЛАЗА
-                        // ==========================================
-                        if (eyeShape > 1.05) {
-                            // Легкий цифровой шум на фоне
-                            if (MathUtils.noise(nx * 10, ny * 10) > 0.95) {
-                                char = ".";
-                                color = this.COLORS.wS;
-                            }
-                        }
-                        // ==========================================
-                        // СЛОЙ 2: ВЕКИ И МАКИЯЖ
-                        // ==========================================
-                        else if (eyeShape > 0.92) {
-                            if (ny < 0) {
-                                // Верхнее веко (Толстая стрелка)
-                                if (eyeShape < 1.04) {
-                                    char = "#";
-                                    color = this.COLORS.l;
-                                    // Блик на стрелке
-                                    if (nx > 0.2 && nx < 0.5) color = this.COLORS.lG;
-                                } else {
-                                    // Рваные ресницы
-                                    if (MathUtils.noise(nx * 20, ny * 20) > 0.6) {
-                                        char = "/";
-                                        color = this.COLORS.l;
-                                    }
-                                }
-                            } else {
-                                // Нижнее веко (Тень)
-                                if (eyeShape < 1.01) {
-                                    char = "#";
-                                    color = this.COLORS.l;
-                                }
-                            }
-                        }
-                        // ==========================================
-                        // СЛОЙ 3: БЕЛОК И РАДУЖКА
-                        // ==========================================
-                        else {
-                            const r = Math.hypot(nx, ny);
-
-                            // --- РАДУЖКА ---
-                            if (r < this.IRIS_R) {
-                                
-                                // ЗРАЧОК
-                                if (r < this.PUPIL_R) {
-                                    char = " ";
-                                    color = this.COLORS.p;
-                                    
-                                    // БЛИК
-                                    const hx = -0.02, hy = -0.02;
-                                    const hDist = Math.hypot(nx - hx, ny - hy);
-                                    if (hDist < this.PUPIL_R * 0.5) {
-                                        char = "@";
-                                        color = this.COLORS.h;
-                                    }
-                                } 
-                                // ТЕКСТУРА РАДУЖКИ
-                                else {
-                                    char = "#";
-                                    
-                                    const irisNorm = (r - this.PUPIL_R) / (this.IRIS_R - this.PUPIL_R);
-                                    const angle = Math.atan2(ny, nx);
-                                    
-                                    const fiber = MathUtils.fbm(nx * 40, ny * 40 + angle * 5);
-                                    
-                                    if (irisNorm > 0.9) {
-                                        color = this.COLORS.iE; // Яркая обводка
-                                    } else if (irisNorm < 0.15) {
-                                        color = this.COLORS.iV; // Тень у зрачка
-                                    } else {
-                                        if (fiber > 0.6) color = this.COLORS.iBr;
-                                        else if (fiber < 0.3) color = this.COLORS.iV;
-                                        else color = this.COLORS.iB;
-                                    }
-                                }
-                            } 
-                            // --- БЕЛОК (Склера) ---
-                            else {
-                                char = "⬜";
-                                
-                                // 3D-Освещение
-                                const z = Math.sqrt(1 - Math.min(1, r * r));
-                                const light = Math.max(0, (-nx * 0.6) + (-ny * 0.6) + (z * 0.5));
-                                const topShadow = ny < -0.7 ? 0.5 : 0;
-                                
-                                // Процедурные вены (грязь)
-                                const veinNoise = MathUtils.fbm(nx * 15, ny * 15);
-                                
-                                const finalB = light - topShadow - Math.pow(r, 4);
-
-                                if (finalB < 0.1 || veinNoise > 0.7) {
-                                    color = this.COLORS.vD; // Темная грязь/вены
-                                } else if (finalB < 0.3) {
-                                    color = this.COLORS.wD;
-                                } else if (finalB < 0.6) {
-                                    color = this.COLORS.wM;
-                                } else {
-                                    color = this.COLORS.wL;
-                                }
-                            }
-                        }
-
-                        // СБОРКА СТРОКИ
-                        if (char !== " " && color !== "") {
-                            output += `<span style="color:${color}">${char}</span>`;
-                        } else {
-                            output += " ";
+                    // 1. ФОН (Темные квадраты)
+                    if (dist > 1.05) {
+                        if (noise(nx * 20, ny * 20) > 0.95) {
+                            char = "#";
+                            color = C.wK;
                         }
                     }
-                    output += "\n";
-                }
+                    // 2. ВЕКИ (Черные решетки)
+                    else if (dist > 0.9) {
+                        if (ny < 0) {
+                            if (dist < 1.02) {
+                                char = "#";
+                                color = C.l;
+                                // Блик стрелки
+                                if (nx > 0.3 && nx < 0.6) color = C.lG;
+                            } else {
+                                if (noise(nx * 30, ny * 30) > 0.5) {
+                                    char = "#";
+                                    color = C.l;
+                                }
+                            }
+                        } else {
+                            if (dist < 1.01) {
+                                char = "#";
+                                color = C.l;
+                            }
+                        }
+                    }
+                    // 3. ГЛАЗ
+                    else {
+                        const r = Math.hypot(nx, ny);
 
-                this.canvas.innerHTML = output;
+                        // --- РАДУЖКА (Все #) ---
+                        if (r < IRIS_R) {
+                            
+                            if (r < PUPIL_R) {
+                                char = " "; 
+                                color = C.p;
+                                // Блик (Квадрат)
+                                if (Math.hypot(nx + 0.02, ny + 0.02) < PUPIL_R * 0.5) {
+                                    char = "⬜"; 
+                                    color = C.h;
+                                }
+                            } else {
+                                char = "#";
+                                
+                                const irisNorm = (r - PUPIL_R) / (IRIS_R - PUPIL_R);
+                                const angle = Math.atan2(ny, nx);
+                                
+                                // Текстура из шума
+                                const fiber = noise(nx * 50 + angle, ny * 50);
+
+                                if (irisNorm > 0.9) color = C.iR;       // Внешний край
+                                else if (irisNorm < 0.15) color = C.iK; // У зрачка
+                                else {
+                                    if (fiber > 0.6) color = C.iB;      // Яркие искры
+                                    else if (fiber < 0.3) color = C.iD; // Темная кровь
+                                    else color = C.iR;                  // Основа
+                                }
+                            }
+                        } 
+                        // --- БЕЛОК (Все ⬜) ---
+                        else {
+                            char = "⬜";
+                            
+                            // Освещение
+                            const z = Math.sqrt(1 - Math.min(1, r * r));
+                            const light = Math.max(0, (-nx * 0.6) + (-ny * 0.6) + (z * 0.5));
+                            const shadow = ny < -0.6 ? 0.5 : 0;
+                            
+                            // Вены
+                            const vein = noise(nx * 20, ny * 20);
+                            
+                            const bright = light - shadow - Math.pow(r, 3);
+
+                            if (bright < 0.1 || vein > 0.8) color = C.wK; 
+                            else if (bright < 0.3) color = C.wD;
+                            else color = C.wW;
+                        }
+                    }
+
+                    // Сборка
+                    if (char !== " " && color !== "") {
+                        output += `<span style="color:${color}">${char}</span>`;
+                    } else {
+                        output += " ";
+                    }
+                }
+                output += "\n";
             }
+
+            canvas.innerHTML = output;
         }
 
-        // Инициализация при загрузке
-        window.addEventListener('load', () => {
-            new AsciiEyeRenderer('canvas', '.canvas-wrapper');
-        });
+        window.addEventListener('load', () => setTimeout(render, 100));
+        window.addEventListener('resize', () => setTimeout(render, 100));
     </script>
 </body>
 </html>
