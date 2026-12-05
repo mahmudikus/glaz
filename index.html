@@ -4,559 +4,491 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#040203">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>i see you — Eye · Crimson</title>
+<title>Eye · Crimson</title>
 <style>
   html,body{margin:0;padding:0;height:100%;background:#040203;overflow:hidden;overscroll-behavior:none}
   body{cursor:crosshair;-webkit-tap-highlight-color:transparent;touch-action:none}
   #stage{position:fixed;inset:0;z-index:1}
   #cv{position:absolute;inset:0;display:block;width:100%;height:100%}
   .fx{position:absolute;inset:0;pointer-events:none}
-  #scan{background:repeating-linear-gradient(0deg,rgba(0,0,0,.34) 0 1px,rgba(0,0,0,0) 1px 3px);mix-blend-mode:multiply;opacity:.8}
-  #vig{background:
-        radial-gradient(124% 98% at 50% 48%,rgba(0,0,0,0) 50%,rgba(0,0,0,.62) 86%,rgba(0,0,0,.9) 100%),
-        radial-gradient(58% 40% at 50% 46%,rgba(150,12,26,.13),rgba(0,0,0,0) 72%)}
-  #hud{
-    position:fixed;left:12px;bottom:12px;z-index:18;pointer-events:none;
-    font:11px/1.55 ui-monospace,"Cascadia Code",Consolas,"DejaVu Sans Mono",monospace;
-    color:#7c6a64;text-shadow:0 0 7px rgba(180,16,30,.35);letter-spacing:.02em;
-    white-space:pre;opacity:.82;transition:opacity .25s}
-  #hud b{color:#c8102e;font-weight:600}
-  #hud .v{color:#b9aaa2}
-  #hud .st{color:#ff2a3c}
-  #hud.off{opacity:0}
-  #fsBtn{
-    position:fixed;right:14px;bottom:14px;z-index:20;width:44px;height:44px;border-radius:50%;
+  /* Сканлайны и виньетка для атмосферы */
+  #scan{background:repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,rgba(0,0,0,0) 1px 3px);mix-blend-mode:multiply;opacity:.8}
+  #vig{background:radial-gradient(130% 100% at 50% 50%,rgba(0,0,0,0) 40%,rgba(0,0,0,.7) 85%,rgba(0,0,0,.95) 100%)}
+  
+  /* HUD в стиле терминала из видео */
+  #hud{position:fixed;left:12px;bottom:12px;z-index:18;pointer-events:none;
+    font:11px/1.5 ui-monospace,"Cascadia Code",Consolas,monospace;
+    color:#6a5a54;text-shadow:0 0 6px rgba(180,16,30,.4);letter-spacing:.03em;white-space:pre;opacity:.85;transition:opacity .3s}
+  #hud b{color:#c8102e;font-weight:700}#hud .v{color:#b0a09a}#hud .st{color:#ff2a3c}#hud.off{opacity:0}
+  
+  #fsBtn{position:fixed;right:14px;bottom:14px;z-index:20;width:40px;height:40px;border-radius:50%;
     display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
-    background:rgba(20,8,11,.55);border:1px solid rgba(138,15,28,.5);color:#d9cdc7;
-    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-    transition:border-color .2s, box-shadow .2s, transform .15s, opacity .3s;opacity:.72}
-  #fsBtn:hover{border-color:#ff2a3c;box-shadow:0 0 16px rgba(255,42,60,.35);opacity:1}
-  #fsBtn:active{transform:scale(.92)}
-  #fsBtn svg{width:20px;height:20px;display:block}
-  @media (prefers-reduced-motion:reduce){#scan{opacity:.55}}
+    background:rgba(20,8,11,.6);border:1px solid rgba(138,15,28,.5);color:#d9cdc7;
+    backdrop-filter:blur(4px);transition:all .2s;opacity:.7}
+  #fsBtn:hover{border-color:#ff2a3c;box-shadow:0 0 12px rgba(255,42,60,.4);opacity:1}
+  #fsBtn svg{width:18px;height:18px;display:block}
 </style>
 </head>
 <body>
-<div id="stage">
-  <canvas id="cv"></canvas>
-  <div class="fx" id="scan"></div>
-  <div class="fx" id="vig"></div>
-</div>
+<div id="stage"><canvas id="cv"></canvas><div class="fx" id="scan"></div><div class="fx" id="vig"></div></div>
 <div id="hud" aria-hidden="true"></div>
-<button id="fsBtn" type="button" aria-label="Во весь экран" title="Во весь экран (F)">
-  <svg id="fsIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>
-  </svg>
+<button id="fsBtn" type="button" title="Fullscreen (F)">
+  <svg id="fsIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></svg>
 </button>
+
 <script>
 (function(){
 "use strict";
 
-/* ═════════════ constants / palette ═════════════ */
-var IT=1024; // ← разрешение текстуры радужки (1024+)
-var BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5]; // 4x4 ordered dither
-/* 6 бакетов: 1 бум.точка 2 бум.точка+ 3 бум.всплеск 4 crim.точка 5 crim.точка+ 6 crim.всплеск */
-var CH=['','.','*',':','.','#']; // индекс 1..6
-var CC=[0,
-  'rgb(176,166,158)', // paper light dot
-  'rgb(216,208,200)', // paper heavy dot
-  'rgb(252,246,238)', // paper burst (catchlight / lashes / wet line)
-  'rgb(150,18,28)', // crimson light dot
-  'rgb(206,24,38)', // crimson heavy dot
-  'rgb(255,46,64)' // crimson burst (veins / iris streaks)
+/* ═══ ПАЛИТРА И СИМВОЛЫ (Gothic Xerox Style) ═══ */
+// Градиент от редких точек до плотных символов
+var RAMP=" .`^:;+!<>=?{}][|/\\tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+var LEN=RAMP.length, LAST=LEN-1;
+var IT=1024; // Разрешение текстуры радужки
+
+// Цвета: [Белый/Серый], [Малиновый/Crimson]
+var PALETTE=[
+  ['rgb(60,55,52)','rgb(40,8,10)'],   // 0: Тень/Фон
+  ['rgb(110,102,96)','rgb(90,14,20)'], // 1: Средний тон
+  ['rgb(160,150,142)','rgb(130,20,30)'],// 2: Светлый тон
+  ['rgb(210,200,190)','rgb(170,28,40)'],// 3: Яркий тон
+  ['rgb(255,250,242)','rgb(220,40,55)'] // 4: Максимум (блик/всплеск)
 ];
 
-var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
-var gl=document.createElement('canvas'), gx=gl.getContext('2d');
-var tr=document.createElement('canvas'), tx=tr.getContext('2d');
-var tc=document.createElement('canvas'), cx2=tc.getContext('2d');
-var hudEl=document.getElementById('hud');
-
-/* ═════════════ state ═════════════ */
-var W=2,H=2,PR=1,COLS=2,ROWS=74,cw=8,chh=8,fs=12,R=1,halfWpx=1,vHalfPx=1,eyeH=1;
-var irisRn=0.2,openUp=0.2,openDn=0.18,irisAng=0.4,vHalfR=0.2;
-var kind=null,covB=null,crimB=null,codeA=null,vein=null,topH=null,botH=null,irisTex=null;
-var buf=null,cnt=null; // батчи индексов ячеек
-var lidQ=-1;
-var yaw=0,pitch=0,pupil=1,blink=0,blinkPhase=0,blinkTimer=2.4,pendingDouble=false;
-var sacX=0,sacY=0,sacT=2,glitch=0,startle=0,boot=0,t=0;
-var mx=0,my=0,lastMove=-99,clickFlash=0;
-var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
-var rmK=RM?0.4:1.0;
-
-/* ═════════════ helpers ═════════════ */
-function clamp(v,a,b){return v<a?a:(v>b?b:v);}
-function ss(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
-function hash(x,y){var s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);}
-function vnoise(x,y){
-  var xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;
-  var u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
-  return hash(xi,yi)*(1-u)*(1-v)+hash(xi+1,yi)*u*(1-v)+hash(xi,yi+1)*(1-u)*v+hash(xi+1,yi+1)*u*v;
+function getColor(idx, isCrimson){
+  var c = PALETTE[Math.min(4, Math.floor((idx / LAST) * 5))];
+  return isCrimson ? c[1] : c[0];
 }
 
-/* ═════════════ iris texture (crimson fibres, 1024²) ═════════════ */
-function buildIris(){
+var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+// Буферы для оптимизации
+var gl=document.createElement('canvas'), gx=gl.getContext('2d'); // Композит
+var sc=document.createElement('canvas'), sx=sc.getContext('2d'); // Статичный слой (веки, фон)
+var dc=document.createElement('canvas'), dx=dc.getContext('2d'); // Динамический слой (глаз)
+var hudEl=document.getElementById('hud');
+
+/* ═══ СОСТОЯНИЕ ═══ */
+var W=2,H=2,COLS=2,ROWS=2,cw=8,chh=8;
+var Cx=1,Cy=1,halfWpx=1,vHalfPx=1,Rsph=1;
+var topH=null, botH=null; // Высота век по колонкам
+var inAp=null, dynIdx=null, dynN=0; // Маска области глаза и индексы динамических ячеек
+var irisTex=null;
+var dbuf=[], dcnt=[]; // Буферы для пакетной отрисовки динамического слоя
+var lidQ=-1;
+var yaw=0,pitch=0,pupil=1,blink=0,blinkPhase=0,blinkTimer=2.5,pendingDouble=false;
+var sacX=0,sacY=0,sacT=2,glitch=0,startle=0,clickFlash=0,t=0;
+var mx=0,my=0,lastMove=-99;
+var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ═══ ГЕНЕРАЦИЯ ТЕКСТУРЫ РАДУЖКИ (1024x1024) ═══ */
+function buildIris(){ 
   irisTex=new Float32Array(IT*IT);
-  for(var y=0;y<IT;y++){
+  for(var y=0;y<IT;y++){ 
     var dy=(y-IT*0.5)/(IT*0.5);
-    for(var x=0;x<IT;x++){
-      var dx=(x-IT*0.5)/(IT*0.5);
-      var d=Math.sqrt(dx*dx+dy*dy), i=y*IT+x;
+    for(var x=0;x<IT;x++){ 
+      var dx=(x-IT*0.5)/(IT*0.5), d=Math.sqrt(dx*dx+dy*dy), i=y*IT+x;
       if(d>1){irisTex[i]=0;continue;}
       var a=Math.atan2(dy,dx);
-      var streak=0.5+0.5*Math.sin(a*48+d*9+2.1*Math.sin(a*9+d*3));
-      streak=Math.pow(streak,3.0);
-      var fine=0.5+0.5*Math.sin(a*123-d*31+1.7*Math.cos(a*17));
-      var band=Math.exp(-Math.pow((d-0.55)/0.30,2));
-      var f=clamp(streak*0.74+fine*0.30,0,1)*(0.32+0.68*band);
-      var crypt=vnoise(dx*16+31,dy*16+17);
-      if(crypt>0.78&&d<0.82) f*=0.22;
-      f*=ss(0.0,0.13,d)*(1-0.86*ss(0.80,1.0,d));
-      if(hash(x*1.7,y*2.3)>0.9972) f=1.0; // редкие искры
+      // Радиальные волокна + шум
+      var streak=Math.pow(0.5+0.5*Math.sin(a*50+d*10+2.0*Math.sin(a*10+d*4)),3.5);
+      var fine=0.5+0.5*Math.sin(a*130-d*35);
+      var band=Math.exp(-Math.pow((d-0.55)/0.25,2)); // Кольларетте
+      var f=clamp(streak*0.8+fine*0.25,0,1)*(0.35+0.65*band);
+      // Криптический шум (пятна)
+      if(vnoise(dx*18+33,dy*18+19)>0.75 && d<0.85) f*=0.15;
+      // Затемнение к краям (лимб)
+      f*=ss(0.0,0.12,d)*(1-0.9*ss(0.82,1.0,d));
+      if(hash(x*1.9,y*2.5)>0.996) f=1.0; // Искры
       irisTex[i]=clamp(f,0,1);
     }
   }
 }
 
-/* ═════════════ sclera vasculature (corner weighted) ═════════════ */
-function generateVeins(){
-  vein=new Float32Array(COLS*ROWS);
-  function branch(c,r,ang,len,w,depth){
-    var steps=Math.max(3,Math.round(len));
-    for(var s=0;s<steps;s++){
-      ang+=(Math.random()-0.5)*0.42;
-      c+=Math.cos(ang)*1.15; r+=Math.sin(ang)*0.52;
-      var ci=Math.round(c),ri=Math.round(r);
-      if(ci<0||ci>=COLS||ri<0||ri>=ROWS)break;
-      var fall=1-s/steps, rad=w>1.1?1:0;
-      for(var oy=-rad;oy<=rad;oy++)for(var ox=-rad;ox<=rad;ox++){
-        var cc=ci+ox,rr=ri+oy;
-        if(cc<0||cc>=COLS||rr<0||rr>=ROWS)continue;
-        var dd=Math.sqrt(ox*ox+oy*oy);
-        var v=fall*w*(1-dd/(rad+1));
-        var idx=rr*COLS+cc;
-        if(v>vein[idx])vein[idx]=v;
-      }
-      if(depth<2&&Math.random()<0.12)
-        branch(c,r,ang+(Math.random()<0.5?-0.75:0.75),len*0.45,w*0.55,depth+1);
-    }
-  }
-  var k;
-  for(k=0;k<10;k++)branch(COLS*0.04,ROWS*(0.40+Math.random()*0.20),(Math.random()-0.5)*0.8,COLS*0.15*(0.5+Math.random()*0.7),1.0,0);
-  for(k=0;k<10;k++)branch(COLS*0.96,ROWS*(0.40+Math.random()*0.20),Math.PI+(Math.random()-0.5)*0.8,COLS*0.15*(0.5+Math.random()*0.7),1.0,0);
-  for(k=0;k<4;k++)branch(COLS*(0.25+Math.random()*0.5),ROWS*0.80,-Math.PI/2+(Math.random()-0.5)*0.9,ROWS*0.12,0.6,1);
-  for(k=0;k<4;k++)branch(COLS*(0.25+Math.random()*0.5),ROWS*0.20, Math.PI/2+(Math.random()-0.5)*0.9,ROWS*0.10,0.5,1);
+/* ═══ УТИЛИТЫ ═══ */
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function ss(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);} // Smoothstep
+function hash(x,y){var s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);}
+function vnoise(x,y){
+  var xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  return hash(xi,yi)*(1-u)*(1-v)+hash(xi+1,yi)*u*(1-v)+hash(xi,yi+1)*(1-u)*v+hash(xi+1,yi+1)*u*v;
 }
 
-/* ═════════════ layout ═════════════ */
+/* ═══ LAYOUT & RESIZE ═══ */
 function resize(){
   W=Math.max(2,window.innerWidth); H=Math.max(2,window.innerHeight);
-  PR=Math.min(window.devicePixelRatio||1,2);
-  if(Math.min(W,H)*PR<1024) PR=Math.min(3,Math.max(PR,Math.ceil(1024/Math.min(W,H)))); // гарантия 1024+
-
-  /* ASCII‑сетка: крупнее референса (168), но с лимитом ради 60fps */
-  COLS=clamp(Math.round(W/6.0),200,320);
-  cw=W/COLS;
-  ROWS=clamp(Math.round(COLS*H/W),90,360);
-  chh=H/ROWS;
-  fs=Math.max(3,Math.round(chh));
-  var font=fs+'px ui-monospace,"Cascadia Code",Consolas,"DejaVu Sans Mono",monospace';
-
-  var pw=Math.round(W*PR),ph=Math.round(H*PR);
-  cv.width=gl.width=pw; cv.height=gl.height=ph;
-  tr.width=tc.width=W; tr.height=tc.height=H; // хроматические слои в 1x (экономия памяти)
-  ctx.setTransform(PR,0,0,PR,0,0); gx.setTransform(PR,0,0,PR,0,0);
-  ctx.font=font; gx.font=font; ctx.textBaseline='top'; gx.textBaseline='top';
-
-  R=H/2; halfWpx=W*0.4875;
-  eyeH=Math.min(0.235*(halfWpx*2),H*0.80);
-  irisRn=(eyeH*0.52)/R;
-  openUp=(eyeH*0.52)/R; openDn=(eyeH*0.46)/R;
-  vHalfR=(openUp+openDn)*0.5; vHalfPx=vHalfR*R;
-  irisAng=irisRn/(halfWpx/R); // = eyeH*0.52/halfWpx (в s‑единицах)
+  // Адаптивная сетка: больше колонок на больших экранах, но не слишком много для слабых ПК
+  var targetCols = Math.min(220, Math.max(100, Math.floor(W / 7)));
+  COLS=targetCols; cw=W/COLS; 
+  ROWS=Math.max(50, Math.round(COLS*(H/W))); chh=H/ROWS;
+  
+  Cx=W*0.5; Cy=H*0.5;
+  halfWpx=W*0.48; Rsph=halfWpx; // Радиус сферы равен половине ширины экрана (почти)
+  var eyeH=clamp(halfWpx*0.95, H*0.15, H*0.75); 
+  vHalfPx=eyeH*0.5;
 
   var n=COLS*ROWS;
-  kind=new Uint8Array(n); covB=new Float32Array(n); crimB=new Float32Array(n); codeA=new Uint8Array(n);
+  inAp=new Uint8Array(n); 
   topH=new Float32Array(COLS); botH=new Float32Array(COLS);
-  buf=[]; cnt=new Int32Array(7);
-  for(var q=1;q<=6;q++) buf[q]=new Int32Array(n);
-  generateVeins();
-  lidQ=-1;
-  buildCache(1.0);
+  dynIdx=new Int32Array(n);
+  
+  // Инициализация буферов для динамической отрисовки
+  dcnt=new Int32Array(LEN*2); // 2 цвета на каждый символ
+  dbuf=[]; for(var q=0;q<LEN*2;q++) dbuf[q]=new Int32Array(n);
+  
+  lidQ=-1; buildCache(1.0);
 }
 
-/* ═════════════ geometry + halftone base + lashes + halo ═════════════ */
+/* ═══ ПОСТРОЕНИЕ СТАТИЧНОГО СЛОЯ (Веки, Ресницы, Фон) ═══ */
 function buildCache(lid){
   lidQ=Math.round(lid*160);
   var c,r,i,n=COLS*ROWS;
-  for(c=0;c<COLS;c++){
-    var eu0=((c+0.5)*cw-W/2)/halfWpx;
-    var q0=1-eu0*eu0;
+  
+  // Расчет формы век
+  for(c=0;c<COLS;c++){ 
+    var eu0=((c+0.5)*cw-W/2)/halfWpx, q0=1-eu0*eu0;
     if(q0<=0){topH[c]=0;botH[c]=0;continue;}
-    topH[c]= openUp*Math.pow(q0,0.58)*(1-0.10*eu0)*lid;
-    botH[c]=-openDn*Math.pow(q0,0.72)*(1+0.05*eu0)*lid;
+    // Верхнее веко более крутое, нижнее более пологое
+    topH[c]=Math.pow(q0,0.6)*lid; 
+    botH[c]=0.85*Math.pow(q0,0.72)*lid; 
   }
+  
+  dynN=0;
+  sx.clearRect(0,0,W,H);
+  
   for(r=0;r<ROWS;r++){
-    var v=((r+0.5)*chh-H/2)/R;
+    var py=(r+0.5)*chh, v_up=(Cy-py)/vHalfPx; // v_up растет вверх
     for(c=0;c<COLS;c++){
-      i=r*COLS+c;
-      var u=((c+.5)*cw-W/2)/R, eu=u/hw();
-      var q=1-eu*eu;
-      var nz=vnoise(u*3.0+7.3,v*3.3+2.1)*0.62+vnoise(u*7.7+1.5,v*8.3+9.2)*0.38;
-
-      if(q<=0){ kind[i]=0; covB[i]=0; crimB[i]=0; continue; }
-      var th=topH[c],bh=botH[c];
-      if(v>th||v<bh){ kind[i]=1; covB[i]=0; crimB[i]=0; continue; }
-
-      /* sclera: яркое поле полутоновых точек + венная малиновая составляющая */
-      kind[i]=2;
-      var ax=Math.abs(eu);
-      var cov=1.0-0.34*ss(0.70,1.0,(v-bh)/Math.max(1e-4,th-bh))-0.22*ax*ax+(nz-0.5)*0.06;
-      cov=clamp(cov,0.42,1.04);
-      var vn=clamp(vein[i],0,1)*(0.12+0.88*clamp((ax-0.30)/0.55,0,1));
-      covB[i]=cov; crimB[i]=vn>0.45?1:0;
-    }
-  }
-
-  /* ── лайнер / мокрая линия / складка (kind=4 «запечённые» точки) ── */
-  for(c=0;c<COLS;c++){
-    var th2=topH[c],bh2=botH[c]; if(th2<=0)continue;
-    var rTop=Math.round((th2*R+H/2)/chh-0.5);
-    var rBot=Math.round((bh2*R+H/2)/chh-0.5);
-    if(rTop+1>=0&&rTop+1<ROWS){i=(rTop+1)*COLS+c; if(kind[i]===2){kind[i]=4;covB[i]=1.25;crimB[i]=0;}}
-    if(rBot-1>=0&&rBot-1<ROWS){i=(rBot-1)*COLS+c; if(kind[i]===2){kind[i]=4;covB[i]=1.18;crimB[i]=0;}}
-    var eu1=((c+0.5)*cw-W/2)/halfWpx, q1=Math.max(0,1-eu1*eu1);
-    var rCr=rTop-Math.max(2,Math.round(openUp*0.42*q1*R/chh));
-    if(rCr>=0&&rCr<ROWS){i=rCr*COLS+c; if(kind[i]===1){kind[i]=4;covB[i]=0.30;crimB[i]=1;}}
-  }
-
-  /* ── caruncle (внутренний уголок) ── */
-  for(r=0;r<ROWS;r++){
-    var v2=((r+0.5)*chh-H/2)/R;
-    for(c=0;c<COLS;c++){
-      var eu2=((c+0.5)*cw-W/2)/halfWpx;
-      if(eu2>-0.90||eu2<-0.985)continue;
-      i=r*COLS+c; if(kind[i]!==2)continue;
-      if(Math.abs(v2)>openUp*0.42)continue;
-      var w2=clamp(1-Math.abs(v2)/(openUp*0.42),0,1)*clamp((-eu2-0.90)/0.085,0,1);
-      covB[i]=Math.max(covB[i],0.92*w2); crimB[i]=Math.max(crimB[i],w2>0.4?1:0);
-    }
-  }
-
-  /* ── ресницы: яркие бумажные всплески (kind=4) ── */
-  function lash(eu,upper,len,tilt,seed){
-    var cc=((eu*halfWpx)+W/2)/cw-0.5;
-    var col=clamp(Math.round(cc),0,COLS-1);
-    var mv=upper?topH[col]:botH[col];
-    var rr=Math.round((mv*R+H/2)/chh-0.5);
-    var steps=Math.round(len);
-    for(var s=1;s<=steps;s++){
-      var rr2=upper?rr-s:rr+s;
-      var cc2=Math.round(cc+tilt*s*0.45+Math.sin(s*0.55+seed)*0.3);
-      if(rr2<0||rr2>=ROWS||cc2<0||cc2>=COLS)continue;
-      var idx=rr2*COLS+cc2, tip=s/steps;
-      kind[idx]=4; covB[idx]=1.30-0.25*tip; crimB[idx]=0;
-    }
-  }
-  var N=120,k2;
-  for(k2=0;k2<N;k2++){
-    var eu3=-0.98+1.96*(k2+0.5)/N;
-    var outer=Math.pow(Math.abs(eu3),1.5);
-    var len=3+6*outer+hash(k2*3.1,7.7)*2.5;
-    if(Math.abs(eu3)>0.90)len+=3.0;
-    lash(eu3,true,len,eu3*0.9+(eu3>0?0.12:-0.12),k2*1.7);
-  }
-  for(k2=0;k2<40;k2++){
-    var eu4=-0.95+1.90*(k2+0.5)/40;
-    lash(eu4,false,1.8+2.6*Math.abs(eu4)+hash(k2*5.3,3.3),eu4*0.55,k2*2.3);
-  }
-
-  /* ── белое «гало‑пух» вокруг разреза (статичное, для kind=0) ── */
-  for(r=0;r<ROWS;r++){
-    var v3=((r+0.5)*chh-H/2)/R;
-    for(c=0;c<COLS;c++){
-      i=r*COLS+c; if(kind[i]!==0)continue;
-      var th3=topH[c],bh3=botH[c]; if(th3<=0)continue;
-      var eu3b=((c+0.5)*cw-W/2)/halfWpx;
-      if(Math.abs(eu3b)>0.99)continue;
-      var dist=v3>th3?(v3-th3):(v3<bh3?(bh3-v3):0);
-      var dc=dist/chh;
-      var halo=Math.exp(-(dc*dc)/(2.4*2.4))*clamp(1-Math.abs(eu3b)/1.0,0,1);
-      if(halo>covB[i]) covB[i]=halo;
+      i=r*COLS+c; 
+      var px=(c+0.5)*cw, u=(px-Cx)/halfWpx;
+      var au=Math.abs(u);
+      
+      // Проверка: находится ли ячейка внутри глазной щели?
+      var inside = au<1 && v_up>-botH[c] && v_up<topH[c];
+      inAp[i]=inside?1:0;
+      
+      if(inside){
+        dynIdx[dynN++]=i; // Добавляем в список динамических
+        // На статичном слое рисуем только склеру (белок) под радужкой
+        // Вены и тени будут пересчитаны в динамике для точности, но база нужна
+        var corner=ss(0.4,0.95,au);
+        var vn=corner*clamp(vnoise(u*6+3,v_up*6+8)*1.3,0,1);
+        var L=0.85-0.15*au*au+(vnoise(u*10,v_up*10)-0.5)*0.08;
+        if(vn>0.4){ L=0.45+0.35*vn; drawSym(sx,px,py,L,true); } // Вена
+        else { drawSym(sx,px,py,L,false); } // Склера
+        continue;
+      }
+      
+      // --- ВНЕ ГЛАЗНОЙ ЩЕЛИ ---
+      
+      // 1. Крыло-стрелка (Wing) на внешнем уголке
+      if(isWing(u, v_up, topH[c])){ continue; } // Пустота (черный цвет фона)
+      
+      // 2. Жирная линия века (черная)
+      var dOut = v_up>topH[c] ? (v_up-topH[c]) : (v_up<-botH[c] ? (-botH[c]-v_up) : -1);
+      var lidThick = 0.04 + 0.06*au; // Веко толще к углам
+      if(dOut>=0 && dOut < lidThick){ continue; }
+      
+      // 3. Складка над верхним веком
+      if(v_up>topH[c]+0.08 && v_up<topH[c]+0.14 && au<0.9){
+        drawSym(sx,px,py,0.25+0.1*vnoise(c,r),false); continue;
+      }
+      
+      // 4. Ресницы (яркие белые всплески)
+      var upper = v_up>0;
+      var len = upper ? (0.12+0.18*Math.pow(au,1.5)+hash(c*3,7)*0.06) : (0.06+0.08*au);
+      var ang = Math.atan2(v_up-(upper?topH[c]:-botH[c]), u);
+      // Чередование ресниц
+      var duty = upper?0.45:0.35;
+      var isLash = dOut>=0 && dOut<len && ((ang*20 + (upper?0:90))%1 < duty || hash(c*1.5,r*2)<0.2);
+      
+      if(isLash){ 
+        drawSym(sx,px,py,0.9+0.1*hash(c,r),false); // Яркая белая ресница
+        continue; 
+      }
+      
+      // 5. Мягкое гало вокруг глаза (переход от века к фону)
+      if(dOut>=0 && dOut<len+0.12 && hash(c*4,r*5)<0.15){ 
+        drawSym(sx,px,py,0.6,false); continue; 
+      }
+      
+      // 6. Фоновый TV-статик (плотный, как в видео)
+      var cl=vnoise(c*0.35,r*0.35);
+      if(cl>0.45){ 
+        var tw=hash(c*2,r*2.5)<0.6?0.9:0.5; 
+        var Lb=0.25+cl*0.65*tw; 
+        var hb=(vnoise(c*0.6+10,r*0.6+4)>0.65)?1:0; // Немного красного шума
+        drawSym(sx,px,py,Lb,hb); 
+      }
     }
   }
 }
-function hw(){return halfWpx/R;}
 
-/* ═════════════ grain tile ═════════════ */
-var grainCv=document.createElement('canvas');grainCv.width=grainCv.height=96;
-(function(){var g=grainCv.getContext('2d'),im=g.createImageData(96,96),d=im.data;
-  for(var i=0;i<d.length;i+=4){var v=(128+Math.random()*116-58)|0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}
-  g.putImageData(im,0,0);})();
-var grainPat=null;
+// Форма крыла-стрелки
+function isWing(u, v, th){
+  if(u<0.75||u>1.2) return false;
+  // Треугольник, расширяющийся к правому краю
+  var wStart = 0.78 + (th*0.2); // Начало зависит от открытия глаза
+  if(u < wStart) return false;
+  var slope = (u - wStart) * 1.8;
+  return v > -0.05 && v < slope + 0.05;
+}
 
-/* ═════════════ simulation ═════════════ */
+function drawSym(context, x, y, lum, isCrimson){
+  var idx = Math.round(lum * LAST);
+  if(idx < 1) return;
+  context.fillStyle = getColor(idx, isCrimson);
+  context.fillText(RAMP[idx], x-cw*0.5, y-chh*0.5);
+}
+
+/* ═══ СИМУЛЯЦИЯ ═══ */
 function update(dt){
   t+=dt;
-  boot=Math.min(1,boot+dt/1.5);
-  var be=boot*boot*(3-2*boot);
-
-  var dx=(mx-W/2)/(W/2), dy=(my-H/2)/(H/2);
+  var dx=(mx-Cx)/(W*0.5), dy=(my-Cy)/(H*0.5);
   var idle=(t-lastMove)>4;
-  var wx=idle?Math.sin(t*0.31)*0.22+Math.sin(t*0.13)*0.10:0;
-  var wy=idle?Math.sin(t*0.24+1.7)*0.12:0;
-  sacT-=dt;
-  if(sacT<=0){sacT=1.4+Math.random()*3.2;sacX=(Math.random()-0.5)*0.055*rmK;sacY=(Math.random()-0.5)*0.035*rmK;}
-  var decay=Math.pow(0.015,dt);sacX*=decay;sacY*=decay;
-  yaw +=(clamp(dx*0.92+wx,-1,1)+sacX-yaw)*Math.min(1,dt*4.6);
-  pitch+=(-clamp(dy*0.85-wy,-1,1)+sacY-pitch)*Math.min(1,dt*4.2); // знак: курсор вниз => взгляд вниз
-
-  startle=Math.max(0,startle-dt*2.0);
-  clickFlash=Math.max(0,clickFlash-dt*3.0);
-  var prox=clamp(1-Math.sqrt(dx*dx+dy*dy)/1.25,0,1);
-  var hippus=Math.sin(t*0.72)*0.035+Math.sin(t*1.93)*0.016;
-  var ptar=clamp(1.20-0.34*prox+hippus+startle*0.55,0.62,1.75);
-  pupil+=(ptar-pupil)*Math.min(1,dt*5.2);
-
-  if(blinkPhase===0){
-    blinkTimer-=dt*(RM?0.5:1);
-    if(blinkTimer<=0&&boot>=1)blinkPhase=1;
-  }else if(blinkPhase===1){
-    blink=Math.min(1,blink+dt*12); if(blink>=1)blinkPhase=2;
-  }else{
-    blink=Math.max(0,blink-dt*6.4);
-    if(blink<=0){
-      if(pendingDouble){pendingDouble=false;blinkPhase=1;}
-      else{blinkPhase=0;blinkTimer=3.2+Math.random()*4.6;pendingDouble=Math.random()<0.14;if(pendingDouble)blinkTimer=0.16;}
-    }
+  
+  // Дрожание при бездействии
+  var wx=idle?Math.sin(t*0.3)*0.2+Math.sin(t*0.13)*0.1:0;
+  var wy=idle?Math.sin(t*0.25+1.7)*0.12:0;
+  
+  // Саккады (быстрые движения глаз)
+  sacT-=dt; 
+  if(sacT<=0){sacT=1.5+Math.random()*3;sacX=(Math.random()-0.5)*0.06;sacY=(Math.random()-0.5)*0.04;}
+  var dec=Math.pow(0.01,dt); sacX*=dec; sacY*=dec;
+  
+  yaw +=(clamp(dx*0.95+wx,-0.7,0.7)+sacX-yaw)*Math.min(1,dt*5);
+  pitch+=(-clamp(dy*0.85-wy,-0.7,0.7)+sacY-pitch)*Math.min(1,dt*5);
+  
+  startle=Math.max(0,startle-dt*2.5); 
+  clickFlash=Math.max(0,clickFlash-dt*4);
+  
+  // Логика зрачка: сужается при приближении (Overdrive)
+  var prox=clamp(1-Math.sqrt(dx*dx+dy*dy)/1.3,0,1);
+  var hippus=Math.sin(t*0.8)*0.04+Math.sin(t*2.1)*0.02;
+  var ptar=clamp(1.15-0.4*prox+hippus+startle*0.6,0.55,1.8);
+  pupil+=(ptar-pupil)*Math.min(1,dt*6);
+  
+  // Моргание
+  if(blinkPhase===0){ blinkTimer-=dt; if(blinkTimer<=0)blinkPhase=1; }
+  else if(blinkPhase===1){ blink=Math.min(1,blink+dt*14); if(blink>=1)blinkPhase=2; }
+  else { blink=Math.max(0,blink-dt*8); 
+    if(blink<=0){ 
+      if(pendingDouble){pendingDouble=false;blinkPhase=1;} 
+      else {blinkPhase=0;blinkTimer=3+Math.random()*5;pendingDouble=Math.random()<0.15;if(pendingDouble)blinkTimer=0.15;} 
+    } 
   }
-  var lid=clamp((1-blink*0.985)*be,0.012,1);
-  if(Math.round(lid*160)!==lidQ)buildCache(lid);
-
-  if(Math.random()<dt*0.075*rmK)glitch=Math.max(glitch,0.13+Math.random()*0.13);
-  glitch=Math.max(0,glitch-dt*1.55);
-
-  /* HUD state */
-  hudProx=prox;
-  hudState = clickFlash>0.05?'CLICK' : (pupil<0.82&&prox>0.45?'OVERDRIVE' : (pupil>1.28?'DILATE' : (idle?'DRIFT':'FOCUS')));
+  
+  var lid=clamp(1-blink*0.98,0.01,1);
+  if(Math.round(lid*160)!==lidQ) buildCache(lid);
+  
+  // Глитч
+  if(Math.random()<dt*0.08) glitch=Math.max(glitch,0.15+Math.random()*0.15);
+  glitch=Math.max(0,glitch-dt*1.8);
+  
+  hudState = clickFlash>0.05?'CLICK' : (pupil<0.75&&prox>0.5?'OVERDRIVE' : (pupil>1.3?'DILATE' : (idle?'DRIFT':'FOCUS')));
 }
-var hudProx=0,hudState='FOCUS';
+var hudState='FOCUS';
 
-/* ═════════════ scene → halftone codes (батчи) ═════════════ */
-function computeScene(){
-  var n=COLS*ROWS, q;
-  for(q=1;q<=6;q++)cnt[q]=0;
-  var be=boot*boot*(3-2*boot);
-  var sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
-  var rot=t*0.10, crc=Math.cos(rot), srs=Math.sin(rot);
-  var shim=0.90+0.10*Math.sin(t*0.9);
-  var pn=0.46/Math.max(0.45,pupil); // нормир. радиус зрачка (доля радужки)
-  var cvx=sy*cp, cvy=-sp; // проекция центра радужки в s‑пространстве
-  var hlU=cvx-0.11, hlV=cvy-0.13, hlR=0.30*pn*irisAng, hlR2=hlR*hlR;
-  var h2U=cvx+0.13, h2V=cvy+0.11, h2R=0.13*pn*irisAng, h2R2=h2R*h2R;
-  var g=glitch, doG=g>0.05;
-  var invIris=1/irisAng;
-  var flickT=(t*5)|0;
-
-  for(var r=0;r<ROWS;r++){
-    var rowOff=r*COLS;
-    var py=(r+0.5)*chh;
-    var s_v0=(py-H/2)/vHalfPx;
-    var byRow=(r&3)*4;
-    for(var c=0;c<COLS;c++){
-      var i=rowOff+c, k=kind[i], cov,crim,emb;
-      var px=(c+0.5)*cw;
-      var s_u=(px-W/2)/halfWpx;
-
-      if(k===0){
-        /* фон: кластерный TV‑статик + мерцание + статичное гало‑пух */
-        var cl=vnoise(c*0.30,r*0.30);
-        var tw=hash(c*1.9+3.1,r*2.3+flickT*0.13)<0.05?0.95:0;
-        cov=Math.max(covB[i], cl*0.78*rmK + tw);
-        crim=(vnoise(c*0.5+9.1,r*0.5+3.3)>0.62)?1:0;
-        emb=(hash(c*3.3+1.1,r*1.7+flickT*0.07)<0.025)?1:0;
-      }else if(k===1){
-        cov=covB[i]; crim=crimB[i]; emb=crim>0.5?0.6:0;
-      }else if(k===4){
-        cov=covB[i]; crim=crimB[i]; emb=1;
-      }else{ /* k===2 : 3D‑сфера */
-        var s_v=s_v0;
-        var r2=s_u*s_u+s_v*s_v;
-        var z=r2<1?Math.sqrt(1-r2):0;
-        /* n_obj = Rx(-pitch)·Ry(-yaw)·n_view */
-        var x1=cy*s_u - sy*z;
-        var y1=s_v;
-        var z1=-sy*s_u + cy*z;
-        var x2=x1;
-        var y2=cp*y1 + sp*z1;
-        var d_obj=Math.sqrt(x2*x2+y2*y2);
-        var dn=d_obj*invIris;
-
-        if(dn<pn){ cov=0; crim=0; emb=0; } // зрачок
-        else if(dn<1.02){ // радужка
-          var xr=x2*crc - y2*srs, yr=x2*srs + y2*crc; // медленный спин
-          var su=clamp(0.5+xr*invIris*0.5,0,0.999), sv=clamp(0.5+yr*invIris*0.5,0,0.999);
-          var fib=irisTex[(((sv*IT)|0)*IT+((su*IT)|0))]*shim;
-          cov=0.06+0.94*fib; crim=1; emb=fib>0.62?1:0;
-          if(dn>0.86) cov*=(1-0.85*ss(0.86,1.02,dn)); // лимбальное кольцо
-          if(dn>pn+0.02 && dn<pn+0.15){ cov=1.2; crim=0; emb=1; } // кольларетте
-        }else if(dn<1.45){ // красный ореол на склере
-          var bl=1-(dn-1.0)/0.45;
-          cov=covB[i]; crim=Math.max(crimB[i],bl*0.85); emb=crim>0.5?0.7:0;
-        }else{
-          cov=covB[i]; crim=crimB[i]; emb=crim>0.5?0.7:0;
-        }
-        /* блики роговицы (едут по зрачку) */
-        var dhu=s_u-hlU, dhv=s_v-hlV; if(dhu*dhu+dhv*dhv<hlR2){cov=1.5;crim=0;emb=1;}
-        var e2u=s_u-h2U, e2v=s_v-h2V; if(e2u*e2u+e2v*e2v<h2R2){cov=Math.max(cov,1.25);crim=0;emb=1;}
-        cov*=(0.55+0.45*clamp(z,0,1)); // затемнение к силуэту сферы
+/* ═══ ОТРИСОВКА ГЛАЗА (ДИНАМИЧЕСКИЙ СЛОЙ) ═══ */
+function renderEye(){
+  for(var q=0;q<dcnt.length;q++) dcnt[q]=0;
+  dx.clearRect(0,0,W,H);
+  
+  // Матрица вращения для 3D сферы
+  var cy0=Math.cos(yaw),sy0=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  var rot=t*0.12, crc=Math.cos(rot), srs=Math.sin(rot); // Медленное вращение текстуры
+  var shim=0.85+0.15*Math.sin(t*0.9);
+  
+  // Координаты блика в экранных координатах
+  var lx=sy0*cp, ly=-sp; 
+  var pcx=Cx+Rsph*lx, pcy=Cy-Rsph*ly;
+  var cl1x=pcx-Rsph*0.13, cl1y=pcy-Rsph*0.15, cl1r=Rsph*0.08, cl1r2=cl1r*cl1r;
+  var cl2x=pcx+Rsph*0.07, cl2y=pcy+Rsph*0.08, cl2r=Rsph*0.04, cl2r2=cl2r*cl2r;
+  
+  var g=glitch, doG=g>0.08;
+  var PN2=(0.46/Math.max(0.4,pupil))*(0.46/Math.max(0.4,pupil)); // Квадрат радиуса зрачка
+  
+  for(var k=0;k<dynN;k++){
+    var i=dynIdx[k], c=i%COLS, r=(i/COLS)|0;
+    var px=(c+0.5)*cw, py=(r+0.5)*chh;
+    
+    // Сферические координаты ячейки
+    var u=(px-Cx)/Rsph, v_up=(Cy-py)/Rsph;
+    var r2=u*u+v_up*v_up; if(r2>=1) continue;
+    var z=Math.sqrt(1-r2);
+    
+    // Вращение нормали сферы
+    var x1=cy0*u - sy0*z, z1=sy0*u + cy0*z, y1=v_up;
+    var x2=x1, y2=cp*y1 + sp*z1;
+    
+    // Проекция на плоскость радужки
+    var rxn=x2/0.46, ryn=y2/0.46; // 0.46 - базовый радиус радужки
+    var rr2=rxn*rxn+ryn*ryn;
+    
+    var L=0, hue=0, emit=false;
+    
+    // 1. Блик (Catchlight)
+    var d1x=px-cl1x,d1y=py-cl1y; 
+    if(d1x*d1x+d1y*d1y<cl1r2){L=1;hue=0;emit=true;}
+    else { var d2x=px-cl2x,d2y=py-cl2y; if(d2x*d2x+d2y*d2y<cl2r2){L=0.95;hue=0;emit=true;} }
+    
+    if(!emit){
+      // 2. Зрачок (Черная дыра)
+      if(rr2<=PN2){ /* Пусто */ }
+      // 3. Радужка
+      else if(rr2<=1.0){
+        var sx_=rxn*crc-ryn*srs, sy_=rxn*srs+ryn*crc;
+        var tu=clamp(0.5+0.5*sx_,0,0.999), tv=clamp(0.5+0.5*sy_,0,0.999);
+        var fib=irisTex[((tv*IT)|0)*IT+((tu*IT)|0)]*shim;
+        L=0.1+0.9*fib; hue=1; // Crimson
+        
+        // Limbal ring (темное кольцо по краю радужки)
+        if(rr2>0.85) L*=(1-0.95*ss(0.85,1.0,rr2));
+        // Collarette (светлое кольцо у зрачка)
+        if(rr2>PN2 && rr2<PN2+0.08) L=Math.max(L,0.98);
+        
+        // Тень от верхнего века на радужке
+        var shT=0.4*ss(topH[c]-0.25,topH[c],v_up*vHalfPx/Rsph);
+        L*=(1-shT); emit=true;
       }
-
-      if(doG&&Math.random()<g*0.06){ crim=1-crim; if(Math.random()<0.3)emb=1; }
-      cov*=be;
-
-      /* ordered‑dither → код бакета */
-      var thr=(BAYER[byRow+(c&3)]+0.5)/16;
-      var code=0;
-      if(cov>thr){
-        if(emb>0.5) code=crim>0.5?6:3;
-        else if(cov>thr+0.40) code=crim>0.5?5:2;
-        else code=crim>0.5?4:1;
+      // 4. Переход радужка -> склера (красноватый ореол)
+      else if(rr2>1.0 && rr2<1.2){
+        var bl=1-(rr2-1.0)/0.2; 
+        L=0.3+bl*0.6; hue=1; emit=true;
       }
-      if(code){ codeA[i]=code; buf[code][cnt[code]++]=i; } else codeA[i]=0;
+      // 5. Склера (Белок) с венами
+      else {
+        var corner=ss(0.4,0.95,Math.abs(u));
+        var vn=corner*clamp(vnoise(x2*7+6,y2*7+10)*1.4,0,1);
+        var shT2=0.35*ss(topH[c]-0.25,topH[c],v_up*vHalfPx/Rsph);
+        L=0.85-0.15*(u*u)-shT2+(vnoise(x2*10,y2*10)-0.5)*0.08;
+        hue=0; 
+        if(vn>0.45){hue=1;L=0.45+0.35*vn;} // Вена
+        emit=true;
+      }
     }
+    
+    // Глитч-эффект на символах
+    if(doG&&Math.random()<g*0.08){ hue=1-hue; if(Math.random()<0.4)L=Math.random(); }
+    if(!emit) continue;
+    
+    L=clamp(L,0,1); var ci=Math.round(L*LAST); if(ci<1) continue;
+    var b=ci*2+hue; 
+    dbuf[b][dcnt[b]++]=i;
+  }
+  
+  // Живой шум на фоне (искры)
+  var spk=RM?20:60;
+  for(var s=0;s<spk;s++){ 
+    var ii=(Math.random()*COLS*ROWS)|0; if(inAp[ii])continue;
+    var cc=ii%COLS,rr=(ii/COLS)|0, hb=Math.random()<0.3?1:0, lc=Math.round((0.4+Math.random()*0.6)*LAST);
+    dx.fillStyle=getColor(lc,hb); dx.fillText(RAMP[lc],(cc+0.5)*cw-cw*0.5,(rr+0.5)*chh-chh*0.5); 
+  }
+  
+  // Пакетная отрисовка
+  for(var q2=0;q2<dcnt.length;q2++){ 
+    var mm=dcnt[q2]; if(!mm)continue;
+    dx.fillStyle=getColor(q2>>1, q2&1); 
+    var ch=RAMP[q2>>1], b2=dbuf[q2];
+    for(var j=0;j<mm;j++){ 
+      var id=b2[j], c2=id%COLS, r2b=(id/COLS)|0; 
+      dx.fillText(ch,(c2+0.5)*cw-cw*0.5,(r2b+0.5)*chh-chh*0.5); 
+    } 
   }
 }
 
-/* ═════════════ batched glyph draw ═════════════ */
-function drawGlyphs(){
-  gx.clearRect(0,0,W,H);
-  for(var q=1;q<=6;q++){
-    var m=cnt[q]; if(!m)continue;
-    gx.fillStyle=CC[q];
-    var ch=CH[q], b=buf[q];
-    for(var j=0;j<m;j++){
-      var i=b[j], c=i%COLS, r=(i/COLS)|0;
-      gx.fillText(ch, c*cw, r*chh);
-    }
-  }
-}
-
-/* ═════════════ composite (glitch + bloom + grain) ═════════════ */
+/* ═══ КОМПОЗИТ И ЭФФЕКТЫ ═══ */
 function composite(){
-  ctx.setTransform(PR,0,0,PR,0,0);
-  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.filter='none';
-  ctx.fillStyle='#040203';ctx.fillRect(0,0,W,H);
-
+  gx.setTransform(1,0,0,1,0,0); gx.globalCompositeOperation='source-over'; gx.globalAlpha=1; gx.filter='none';
+  gx.fillStyle='#040203'; gx.fillRect(0,0,W,H);
+  gx.drawImage(sc,0,0); gx.drawImage(dc,0,0);
+  
+  ctx.setTransform(1,0,0,1,0,0); ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1; ctx.filter='none';
+  ctx.fillStyle='#040203'; ctx.fillRect(0,0,W,H);
+  
   var g=glitch;
-  if(g>0.07){
+  if(g>0.08){
+    // Полосовой глитч
     var bands=20,bh=H/bands;
-    for(var k=0;k<bands;k++){
-      var dx=Math.random()<0.20?(Math.random()-0.5)*g*22:0;
-      ctx.drawImage(gl,0,Math.round(k*bh*PR),gl.width,Math.ceil(bh*PR)+1,dx,k*bh,W,bh+1);
+    for(var k=0;k<bands;k++){ 
+      var ddx=Math.random()<0.25?(Math.random()-0.5)*g*25:0; 
+      ctx.drawImage(gl,0,Math.round(k*bh),gl.width,Math.ceil(bh)+1,ddx,k*bh,W,bh+1); 
     }
-    if(g>0.12){
-      tx.setTransform(1,0,0,1,0,0);tx.clearRect(0,0,W,H);tx.drawImage(gl,0,0,gl.width,gl.height,0,0,W,H);
-      tx.globalCompositeOperation='source-in';tx.fillStyle='#ff2a3c';tx.fillRect(0,0,W,H);
-      tx.globalCompositeOperation='source-over';
-      cx2.setTransform(1,0,0,1,0,0);cx2.clearRect(0,0,W,H);cx2.drawImage(gl,0,0,gl.width,gl.height,0,0,W,H);
-      cx2.globalCompositeOperation='source-in';cx2.fillStyle='#28e0ff';cx2.fillRect(0,0,W,H);
-      cx2.globalCompositeOperation='source-over';
-      var off=0.8+g*3.2;
-      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=g*0.32;
-      ctx.drawImage(tr,-off,0,W,H); ctx.drawImage(tc,off,0,W,H); ctx.restore();
+    // RGB Split
+    if(g>0.15){
+      tx.clearRect(0,0,W,H); tx.drawImage(gl,0,0); tx.globalCompositeOperation='source-in'; tx.fillStyle='#ff2a3c'; tx.fillRect(0,0,W,H); tx.globalCompositeOperation='source-over';
+      cx2.clearRect(0,0,W,H); cx2.drawImage(gl,0,0); cx2.globalCompositeOperation='source-in'; cx2.fillStyle='#28e0ff'; cx2.fillRect(0,0,W,H); cx2.globalCompositeOperation='source-over';
+      var off=1+g*4; 
+      ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=g*0.35; 
+      ctx.drawImage(tr,-off,0); ctx.drawImage(tc,off,0); ctx.restore();
     }
-  }else{
-    ctx.drawImage(gl,0,0,gl.width,gl.height,0,0,W,H);
+  } else ctx.drawImage(gl,0,0);
+  
+  // Bloom (свечение)
+  if(typeof ctx.filter==='string'){ 
+    ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.45; ctx.filter='blur(5px)'; ctx.drawImage(gl,0,0); 
+    ctx.globalAlpha=0.25; ctx.filter='blur(16px)'; ctx.drawImage(gl,0,0); ctx.restore(); 
   }
-
-  if(typeof ctx.filter==='string'){
-    ctx.save();
-    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=0.42;ctx.filter='blur(7px)';
-    ctx.drawImage(gl,0,0,gl.width,gl.height,0,0,W,H);
-    ctx.globalAlpha=0.22;ctx.filter='blur(20px)';
-    ctx.drawImage(gl,0,0,gl.width,gl.height,0,0,W,H);
-    ctx.restore();
-  }
-
-  if(!grainPat)grainPat=ctx.createPattern(grainCv,'repeat');
-  ctx.save();
-  ctx.globalCompositeOperation='overlay';ctx.globalAlpha=0.13*rmK+0.04;
-  ctx.translate(-((Math.random()*96)|0),-((Math.random()*96)|0));
-  ctx.fillStyle=grainPat;ctx.fillRect(0,0,W+96,H+96);
-  ctx.restore();
-  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.filter='none';
+  
+  // Grain (зерно)
+  if(!grainPat) grainPat=ctx.createPattern(grainCv,'repeat');
+  ctx.save(); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=0.14; 
+  ctx.translate(-((Math.random()*96)|0),-((Math.random()*96)|0)); 
+  ctx.fillStyle=grainPat; ctx.fillRect(0,0,W+96,H+96); ctx.restore();
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1; ctx.filter='none';
 }
 
-/* ═════════════ HUD ═════════════ */
+var grainCv=document.createElement('canvas');grainCv.width=grainCv.height=96;
+(function(){var g=grainCv.getContext('2d'),im=g.createImageData(96,96),d=im.data;for(var i=0;i<d.length;i+=4){var v=(128+Math.random()*120-60)|0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}g.putImageData(im,0,0);})();
+var grainPat=null;
+
+/* ═══ HUD ═══ */
 function fmt(v){return (v>=0?'+':'')+v.toFixed(2);}
-function drawHUD(fps){
-  var n=COLS*ROWS;
-  hudEl.innerHTML=
-    '<b>[ENGINE]</b> <span class="v">Eye · Crimson :: 3D Spherical Xerox ASCII ('+COLS+'×'+ROWS+' = '+n.toLocaleString('ru-RU')+' glyphs, tex '+IT+')</span>\n'+
-    '<b>[SHADER]</b> <span class="v">Gothic 3‑Tone Xerox Ramp | '+fps.toFixed(1)+' FPS | Cursor Hook: ON</span>\n'+
-    '<b>[MOUSE]</b> <span class="v">x='+(mx|0)+' y='+(my|0)+' | yaw='+fmt(yaw)+' pitch='+fmt(pitch)+' | pupil='+pupil.toFixed(2)+'</span> <span class="st">['+hudState+']</span>';
+function drawHUD(fps){ 
+  hudEl.innerHTML='<b>[ENGINE]</b> <span class="v">Eye · Crimson :: 3D Spherical Ink ASCII ('+COLS+'×'+ROWS+', tex '+IT+')</span>\n'+
+  '<b>[SHADER]</b> <span class="v">Gothic 3-Tone Xerox Ramp | '+fps.toFixed(1)+' FPS | Cursor Hook: ON</span>\n'+
+  '<b>[MOUSE]</b>  <span class="v">x='+(mx|0)+' y='+(my|0)+' | yaw='+fmt(yaw)+' pitch='+fmt(pitch)+' | pupil='+pupil.toFixed(2)+'</span> <span class="st">['+hudState+']</span>'; 
 }
 
-/* ═════════════ loop ═════════════ */
-var last=performance.now(),running=true,fpsEMA=60,hudTick=0;
+/* ═══ ЦИКЛ ═══ */
+var last=performance.now(),running=true,fpsEMA=60,hudT=0;
 function frame(now){
   if(!running)return;
-  var dt=Math.min((now-last)/1000,0.05);last=now;
-  fpsEMA+= ( (1/Math.max(dt,1e-3)) - fpsEMA )*0.08;
-  update(dt);computeScene();drawGlyphs();composite();
-  hudTick+=dt; if(hudTick>0.12&&!hudEl.classList.contains('off')){drawHUD(fpsEMA);hudTick=0;}
+  var dt=Math.min((now-last)/1000,0.05); last=now;
+  fpsEMA+=(1/Math.max(dt,1e-3)-fpsEMA)*0.1;
+  update(dt); renderEye(); composite();
+  hudT+=dt; if(hudT>0.1&&!hudEl.classList.contains('off')){drawHUD(fpsEMA);hudT=0;}
   requestAnimationFrame(frame);
 }
 
-/* ═════════════ fullscreen ═════════════ */
-function toggleFullscreen(){
-  try{ if(document.fullscreenElement)document.exitFullscreen();
-       else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen(); }catch(e){}
-}
-document.addEventListener('fullscreenchange',function(){
+/* ═══ ВВОД ═══ */
+function toggleFS(){ try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen();}catch(e){} }
+document.addEventListener('fullscreenchange',function(){ 
   var on=!!document.fullscreenElement;
-  document.getElementById('fsIco').innerHTML=on
-    ?'<path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/>'
-    :'<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>';
-  setTimeout(resize,60);
+  document.getElementById('fsIco').innerHTML=on?'<path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/>':'<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>'; 
+  setTimeout(resize,60); 
 });
-document.getElementById('fsBtn').addEventListener('click',toggleFullscreen);
+document.getElementById('fsBtn').addEventListener('click',toggleFS);
 
-/* ═════════════ input ═════════════ */
-mx=window.innerWidth/2;my=window.innerHeight/2;
+mx=window.innerWidth/2; my=window.innerHeight/2;
 window.addEventListener('mousemove',function(e){mx=e.clientX;my=e.clientY;lastMove=t;},{passive:true});
-window.addEventListener('touchmove',function(e){
-  if(e.touches&&e.touches[0]){mx=e.touches[0].clientX;my=e.touches[0].clientY;lastMove=t;}
-},{passive:true});
-window.addEventListener('pointerdown',function(e){
-  if(e.target&&e.target.closest&&e.target.closest('#fsBtn'))return;
-  mx=e.clientX;my=e.clientY;lastMove=t;
-  startle=1;clickFlash=1;glitch=Math.max(glitch,0.22);
+window.addEventListener('touchmove',function(e){if(e.touches&&e.touches[0]){mx=e.touches[0].clientX;my=e.touches[0].clientY;lastMove=t;}},{passive:true});
+window.addEventListener('pointerdown',function(e){ 
+  if(e.target&&e.target.closest&&e.target.closest('#fsBtn'))return; 
+  mx=e.clientX;my=e.clientY;lastMove=t; startle=1;clickFlash=1;glitch=Math.max(glitch,0.25); 
 });
 window.addEventListener('keydown',function(e){
-  if(e.code==='Space'){e.preventDefault();if(blinkPhase===0&&boot>=1)blinkPhase=1;}
-  else if(e.key==='g'||e.key==='G'||e.key==='п'||e.key==='П'){glitch=Math.max(glitch,0.28);}
-  else if(e.key==='f'||e.key==='F'||e.key==='а'||e.key==='А'){toggleFullscreen();}
-  else if(e.key==='h'||e.key==='H'||e.key==='р'||e.key==='Р'){hudEl.classList.toggle('off');}
+  if(e.code==='Space'){e.preventDefault();if(blinkPhase===0)blinkPhase=1;}
+  else if(e.key==='g'||e.key==='G'){glitch=Math.max(glitch,0.3);}
+  else if(e.key==='f'||e.key==='F'){toggleFS();}
+  else if(e.key==='h'||e.key==='H'){hudEl.classList.toggle('off');}
 });
-document.addEventListener('visibilitychange',function(){
-  if(document.hidden){running=false;}
-  else if(!running){running=true;last=performance.now();requestAnimationFrame(frame);}
-});
-var rzT=null;
-window.addEventListener('resize',function(){ if(rzT)clearTimeout(rzT); rzT=setTimeout(function(){rzT=null;resize();},120); });
-window.addEventListener('orientationchange',function(){setTimeout(resize,260);});
+document.addEventListener('visibilitychange',function(){ if(document.hidden)running=false; else if(!running){running=true;last=performance.now();requestAnimationFrame(frame);} });
+var rzT=null; window.addEventListener('resize',function(){if(rzT)clearTimeout(rzT);rzT=setTimeout(function(){rzT=null;resize();},150);});
 
-/* ═════════════ boot ═════════════ */
-buildIris();
-resize();
-requestAnimationFrame(frame);
+/* ═══ ЗАПУСК ═══ */
+buildIris(); resize(); requestAnimationFrame(frame);
 })();
 </script>
 </body>
 </html>
-
