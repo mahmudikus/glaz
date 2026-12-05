@@ -1,205 +1,448 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>CRIMSON EYE — 3D ASCII</title>
-<style>
-:root{--red:#a51624;--cyan:#1bb7a5;--fg:#d8d2d2}
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020203;color:var(--fg);font-family:Consolas,Monaco,monospace}
-body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 48%,#16070a 0,#070306 52%,#000 100%)}
-#stage{position:relative;width:min(100vw,1280px);height:min(100vh,820px);overflow:hidden;background:#030304;isolation:isolate}
-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
-.hud{position:absolute;inset:12px 14px auto;display:flex;justify-content:space-between;gap:12px;font-size:10px;letter-spacing:1.6px;color:#9b8588;pointer-events:none;text-shadow:0 0 8px #a00}
-.hud strong{color:#f0d9dc;font-weight:700}.hud .right{text-align:right}
-.terminal{position:absolute;left:14px;right:14px;bottom:48px;color:#b8a9aa;font-size:9px;line-height:1.55;letter-spacing:.3px;text-shadow:0 0 7px #900;pointer-events:none;opacity:.78}
-.terminal .r{color:#e05260}.terminal .c{color:#36bdb0}
-.controls{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-button{background:rgba(15,5,8,.9);border:1px solid #69202a;color:#e7cdd0;border-radius:18px;padding:7px 10px;font:10px Consolas,monospace;letter-spacing:.8px}
-button:active{background:#54121b}
-#hint{position:absolute;left:14px;bottom:15px;font-size:9px;color:#765d61;letter-spacing:1px;pointer-events:none}
-@media(max-width:600px){.hud{font-size:8px;letter-spacing:.7px}.terminal{font-size:7px;bottom:55px}.controls{max-width:66%}button{font-size:8px;padding:6px 8px}#hint{font-size:7px;max-width:35%}}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Crimson Gothic Matrix Eye v5 - Hyper Detailed</title>
+    <style>
+        :root {
+            --bg-color: #020000;
+            
+            /* Белок: от яркого до грязного */
+            --eye-bright: #f2f2f2;
+            --eye-mid: #b3b3b3;
+            --eye-shadow: #666666;
+            --eye-dark: #1a1a1a;
+            --vein-red: #7a1a1a;
+            
+            /* Радужка: кровавые оттенки */
+            --crimson-rim: #ff3333;      /* Внешняя обводка */
+            --crimson-bright: #ff0000;   /* Яркие волокна */
+            --crimson-core: #b30000;     /* Основной цвет */
+            --crimson-dark: #4d0000;     /* Темные провалы */
+            --crimson-black: #1a0000;    /* Кольцо у зрачка */
+            
+            /* Веки */
+            --lash-main: #800000;
+            --lash-glow: #ff1a1a;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+            overflow: hidden;
+            font-family: 'Courier New', Courier, monospace;
+            background: radial-gradient(circle at 50% 50%, #150000 0%, #000000 80%);
+            touch-action: none;
+            position: fixed;
+            top: 0; left: 0;
+        }
+
+        .container {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: none; 
+        }
+
+        .ascii-canvas {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            white-space: pre;
+            font-weight: 900;
+            /* Легкое свечение */
+            text-shadow: 
+                0 0 3px rgba(200, 0, 0, 0.4),
+                0 0 10px rgba(100, 0, 0, 0.2);
+            filter: contrast(1.5) brightness(1.1);
+            z-index: 2;
+            margin: 0;
+            padding: 0;
+            font-kerning: none;
+            text-rendering: optimizeSpeed;
+        }
+
+        /* =========================================
+           СТИЛИ СИМВОЛОВ
+           ========================================= */
+
+        /* --- БЕЛОК ГЛАЗА (⬜) --- */
+        .w-bright { color: var(--eye-bright); opacity: 1; }
+        .w-mid { color: var(--eye-mid); opacity: 0.9; }
+        .w-shadow { color: var(--eye-shadow); opacity: 0.8; }
+        .w-dark { color: var(--eye-dark); opacity: 1; }
+        .w-vein { color: var(--vein-red); opacity: 0.8; font-size: 0.9em; }
+
+        /* --- РАДУЖКА (#) --- */
+        .i-rim { color: var(--crimson-rim); text-shadow: 0 0 6px var(--crimson-rim); opacity: 1; }
+        .i-bright { color: var(--crimson-bright); text-shadow: 0 0 4px var(--crimson-bright); opacity: 1; }
+        .i-core { color: var(--crimson-core); opacity: 1; }
+        .i-dark { color: var(--crimson-dark); opacity: 1; }
+        .i-inner { color: var(--crimson-black); opacity: 1; }
+
+        /* --- ЗРАЧОК И БЛИК --- */
+        .pupil { color: #000000; opacity: 1; text-shadow: none; }
+        .highlight { color: #ffffff; text-shadow: 0 0 15px #fff, 0 0 25px var(--crimson-rim); opacity: 1; }
+
+        /* --- ВЕКИ --- */
+        .lash-base { color: var(--lash-main); opacity: 0.9; }
+        .lash-thick { color: var(--crimson-rim); text-shadow: 0 0 5px var(--lash-glow); opacity: 1; }
+        .lash-smudge { color: var(--crimson-dark); opacity: 0.6; }
+
+        /* --- ФОН --- */
+        .bg-noise { color: #150000; opacity: 0.8; }
+
+        /* =========================================
+           ОВЕРЛЕИ
+           ========================================= */
+        
+        .noise-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: url('data:image/svg+xml;utf8,<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><filter id="noiseFilter"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23noiseFilter)" opacity="0.15"/></svg>');
+            pointer-events: none;
+            z-index: 5;
+            mix-blend-mode: screen;
+        }
+
+        .scanlines {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, rgba(0,0,0,0) 50%, rgba(0,0,0,0.4) 50%);
+            background-size: 100% 3px;
+            pointer-events: none;
+            z-index: 6;
+            opacity: 0.6;
+        }
+
+        .vignette {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, transparent 30%, rgba(0,0,0,0.9) 100%);
+            pointer-events: none;
+            z-index: 4;
+        }
+
+        .pulse-glow {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70vw; height: 70vw;
+            background: radial-gradient(circle, rgba(150, 0, 0, 0.15) 0%, transparent 60%);
+            filter: blur(50px);
+            z-index: 1;
+            pointer-events: none;
+            animation: pulse 5s infinite alternate ease-in-out;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.5; transform: translate(-50%, -50%) scale(0.9); }
+            100% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+        .tracker {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            pointer-events: none;
+            opacity: 0; 
+            z-index: 4;
+        }
+    </style>
 </head>
 <body>
-<div id="stage">
-<canvas id="eye"></canvas>
-<div class="hud"><div><strong>EYE : CRIMSON</strong> / 3D SPHERICAL ASCII</div><div class="right" id="status">[ ENGINE ONLINE ]<br>60 FPS · TRACKING</div></div>
-<div class="terminal" id="readout">
-<span class="r">[SHADER]</span> Gothic 3-tone Xerox Ramp | 12,432 glyphs<br>
-<span class="c">[MOUSE]</span> yaw: +0.00 · pitch: +0.00 · pupil: 1.00 · threat: 0.00<br>
-[RENDER] ANATOMICAL EYEBALL LAYERS / CHROMATIC ABERRATION / LIVE GLITCH
-</div>
-<div id="hint">MOVE / TOUCH TO LOOK · SPACE = BLINK</div>
-<div class="controls"><button id="blink">BLINK</button><button id="glitch">GLITCH: ON</button><button id="pause">PAUSE</button><button id="fs">FULLSCREEN</button></div>
-</div>
-<script>
-(()=>{
-'use strict';
-const canvas=document.querySelector('#eye'),ctx=canvas.getContext('2d',{alpha:false});
-const stage=document.querySelector('#stage'),status=document.querySelector('#status'),readout=document.querySelector('#readout');
-const glyphs=' .,:;irsXA253hMHGS#9B&@';
-const bright=' .:-=+*#%@';
-let W=0,H=0,D=1,cell=7,cols=0,rows=0,paused=false,glitchOn=true;
-let yaw=0,pitch=0,targetYaw=0,targetPitch=0,blink=0,blinkTo=0,lastBlink=0;
-let pupil=1,pupilTarget=1,threat=0,t0=performance.now(),fps=60,frames=0,fpsAt=0,raf=0;
-let seed=92177,noise=[],particles=[],lastReadout=0;
-const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const smooth=(a,b,x)=>{let q=clamp((x-a)/(b-a),0,1);return q*q*(3-2*q)};
-function resize(){
- const r=stage.getBoundingClientRect();W=r.width;H=r.height;D=Math.min(devicePixelRatio||1,1.7);
- canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0);
- cell=W<600?5.4:7;cols=Math.ceil(W/cell);rows=Math.ceil(H/cell);
- noise=Array.from({length:Math.ceil(cols*rows*.32)},()=>({x:rand()*W,y:rand()*H,c:rand(),s:rand()}));
- particles=Array.from({length:150},()=>({x:rand()*W,y:rand()*H,z:rand(),v:.08+rand()*.38}));
-}
-new ResizeObserver(resize).observe(stage);resize();
-function pointer(e){let r=canvas.getBoundingClientRect();targetYaw=clamp(((e.clientX-r.left)/r.width-.5)*1.55,-.78,.78);targetPitch=clamp(((e.clientY-r.top)/r.height-.5)*1.1,-.55,.55)}
-canvas.addEventListener('pointermove',pointer);canvas.addEventListener('pointerdown',pointer);
-canvas.addEventListener('pointerleave',()=>{targetYaw=0;targetPitch=0});
-function pathEye(cx,cy,rx,ry){ctx.beginPath();ctx.moveTo(cx-rx,cy);ctx.bezierCurveTo(cx-rx*.53,cy-ry*1.12,cx+rx*.48,cy-ry*1.12,cx+rx,cy);ctx.bezierCurveTo(cx+rx*.52,cy+ry*1.1,cx-rx*.5,cy+ry*1.1,cx-rx,cy);ctx.closePath()}
-function ellipseNorm(x,y,cx,cy,rx,ry){return Math.sqrt(((x-cx)/rx)**2+((y-cy)/ry)**2)}
-function draw(){
- if(paused)return;
- const now=performance.now(),t=now/1000,dt=Math.min(.04,(now-t0)/1000);t0=now;
- yaw+=(targetYaw-yaw)*.065;pitch+=(targetPitch-pitch)*.065;
- if(now-lastBlink>4800+Math.sin(t*.53)*1150&&blinkTo===0){blinkTo=1;lastBlink=now}
- blink+=(blinkTo-blink)*.24;if(blink>.94&&blinkTo===1)blinkTo=0;
- pupilTarget=.96+Math.sin(t*.65)*.035+threat*.08;pupil+=(pupilTarget-pupil)*.025;
- threat+=(.18+Math.sin(t*.21)*.12-threat)*.008;
- const cx=W*.5,cy=H*.49,rx=Math.min(W*.405,500),ry=Math.min(H*.275,235);
- ctx.fillStyle='#020203';ctx.fillRect(0,0,W,H);
- // deep red atmosphere, like the source video
- let bg=ctx.createRadialGradient(cx,cy,10,cx,cy,Math.max(W,H)*.72);
- bg.addColorStop(0,'rgba(90,5,14,.28)');bg.addColorStop(.42,'rgba(36,3,9,.18)');bg.addColorStop(1,'rgba(0,0,0,0)');
- ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
- // broken ASCII field behind the eye
- ctx.font=`${cell}px monospace`;ctx.textBaseline='middle';
- for(let i=0;i<noise.length;i++){
-  let n=noise[i],x=n.x+Math.sin(t*.3+i)*2,y=n.y+Math.cos(t*.23+i)*2;
-  let d=ellipseNorm(x,y,cx,cy,rx*1.17,ry*1.45);if(d<1.04)continue;
-  let flick=.3+.7*Math.abs(Math.sin(t*1.7+i*3));
-  ctx.fillStyle=n.c>.77?`rgba(190,22,37,${.12*flick})`:`rgba(220,215,216,${.18*flick})`;
-  ctx.fillText(glyphs[(i+Math.floor(t*3))%glyphs.length],x,y);
- }
- // floating data fragments / digital debris
- for(let i=0;i<particles.length;i++){let p=particles[i];p.y+=p.v*(.5+threat);if(p.y>H){p.y=-4;p.x=rand()*W}
-  if(i%3===0){ctx.fillStyle=`rgba(190,25,42,${.12+p.z*.16})`;ctx.fillRect(p.x,p.y,1+p.z*2,1)}
- }
- // face / socket shadow
- ctx.save();ctx.translate(cx,cy);
- ctx.shadowColor='#9b0715';ctx.shadowBlur=34;
- ctx.beginPath();ctx.ellipse(0,0,rx*1.09,ry*1.43,0,0,Math.PI*2);ctx.fillStyle='rgba(8,3,5,.96)';ctx.fill();ctx.shadowBlur=0;
- // surrounding dark skin, textured with ASCII
- ctx.save();ctx.beginPath();ctx.ellipse(0,0,rx*1.075,ry*1.37,0,0,Math.PI*2);ctx.clip();
- for(let y=-ry*1.38;y<ry*1.38;y+=cell){for(let x=-rx*1.1;x<rx*1.1;x+=cell){
-  let q=ellipseNorm(x,y,0,0,rx*1.07,ry*1.36);if(q>1)continue;
-  let ridge=Math.sin(x*.035+y*.052+Math.sin(y*.02)*2),grain=Math.sin(x*.13)*Math.cos(y*.17);
-  let vein=Math.pow(Math.max(0,Math.sin(x*.027+y*.043+t*.12)),12);
-  let v=clamp(.16+(.35*(1-q))+ridge*.08+grain*.04+vein*.18,0,1);
-  let ch=glyphs[Math.floor(v*(glyphs.length-1))];
-  let red=vein*.5+Math.max(0,1-q)*.12;
-  ctx.fillStyle=`rgba(${Math.floor(105+red*130)},${Math.floor(100-red*80)},${Math.floor(105-red*90)},${.24+v*.38})`;ctx.fillText(ch,x,y);
- }}
- ctx.restore();
- // eyeball aperture and spherical sclera
- const lidScale=Math.max(.025,1-blink*.985);
- ctx.save();ctx.scale(1,lidScale);
- pathEye(0,0,rx,ry);
- ctx.fillStyle='#050608';ctx.shadowColor='#b51b28';ctx.shadowBlur=25;ctx.fill();ctx.shadowBlur=0;ctx.save();ctx.clip();
- // spherical sclera base shading
- let sphere=ctx.createRadialGradient(-rx*.12,-ry*.22,ry*.04,0,0,rx*.92);
- sphere.addColorStop(0,'#e5e0df');sphere.addColorStop(.38,'#aaa7a8');sphere.addColorStop(.72,'#555052');sphere.addColorStop(1,'#09080b');
- ctx.fillStyle=sphere;ctx.fillRect(-rx,-ry,rx*2,ry*2);
- // spherical light falloff and red capillaries, rasterized as dense glyphs
- const irx=rx*.43,iry=ry*.78,ix=yaw*rx*.19,iy=pitch*ry*.19;
- for(let y=-ry;y<=ry;y+=cell){for(let x=-rx;x<=rx;x+=cell){
-  let nx=x/rx,ny=y/ry,shape=Math.abs(ny)/(Math.sqrt(Math.max(.001,1-nx*nx))*1.02);
-  if(Math.abs(nx)>1||shape>1)continue;
-  let dx=(x-ix)/irx,dy=(y-iy)/iry,r=Math.sqrt(dx*dx+dy*dy),ang=Math.atan2(dy,dx);
-  let radial=Math.sin(ang*54+r*8+Math.sin(ang*9)*2),fib=Math.sin(ang*97+r*13)*.5;
-  let grain=Math.sin(x*.12+y*.16)*.5+Math.sin(y*.19-x*.08)*.25;
-  let scleraLight=.7-.28*Math.abs(ny)+.12*Math.cos(nx*2);
-  let val,red=0;
-  if(r<1.08){
-   val=.69+.13*radial+.09*fib+.06*grain;
-   let fibers=Math.pow(Math.max(0,Math.sin(ang*31+Math.sin(ang*7)*2+r*18)),5);
-   red=fibers*(.22+.25*Math.sin(r*9+t*.35)**2);
-   val-=smooth(.86,1.09,r)*.28;
-  }else{val=scleraLight+grain*.07;red=Math.pow(Math.max(0,Math.sin(ang*8+x*.015+y*.01)),13)*.3}
-  // radial iris edge and limbal ring
-  if(r>.96&&r<1.075){val*=.36;red*=.5}
-  // huge deep pupil with soft edge
-  const pr=ry*.255*pupil, pd=Math.hypot(x-ix*.72,y-iy*.72);
-  if(pd<pr){val=.008+Math.max(0,1-pd/pr)*.035;red=0}
-  else if(pd<pr*1.12){val=.13;red=.1}
-  // specular highlights on cornea
-  let hi1=Math.hypot(x-ix*.72-rx*.045,y-iy*.72+ry*.105),hi2=Math.hypot(x-ix*.72+rx*.065,y-iy*.72-ry*.045);
-  if(hi1<ry*.047)val=Math.max(val,.99);if(hi2<ry*.022)val=Math.max(val,.98);
-  val=clamp(val,0,1);let ch=glyphs[Math.floor(val*(glyphs.length-1))];
-  let R=Math.floor(190+red*90),G=Math.floor(190-red*135),B=Math.floor(190-red*130),a=.48+val*.46;
-  if(pd<pr*1.12){R=7;G=5;B=8;a=.99}
-  ctx.fillStyle=`rgba(${R},${G},${B},${a})`;ctx.fillText(ch,x-cell*.38,y);
-  if(red>.12&&r>.34&&r<1.03){ctx.fillStyle=`rgba(190,15,29,${red*.62})`;ctx.fillText('.',x+1,y)}
- }}
- // radial iris filaments, red and charcoal, over the glyph layer
- const pupilR=ry*.255*pupil;
- for(let i=0;i<190;i++){
-  let a=i*Math.PI*2/190,inner=pupilR*1.04,outer=ry*(.57+.12*Math.sin(i*7.13));
-  let bend=Math.sin(i*2.31+t*.2)*.025;
-  ctx.beginPath();ctx.moveTo(ix*.72+Math.cos(a)*inner,iy*.72+Math.sin(a)*inner);
-  ctx.quadraticCurveTo(ix*.72+Math.cos(a+bend)*outer*.72,iy*.72+Math.sin(a+bend)*outer*.72,ix*.72+Math.cos(a)*outer,iy*.72+Math.sin(a)*outer);
-  ctx.strokeStyle=i%4===0?`rgba(160,12,26,${.2+.16*Math.sin(i)})`:`rgba(35,20,25,${.13+.1*Math.cos(i)})`;
-  ctx.lineWidth=i%7===0?1.7:.7;ctx.stroke();
- }
- // iris circumference
- ctx.beginPath();ctx.ellipse(ix,iy,irx*1.03,iry*1.03,0,0,Math.PI*2);ctx.strokeStyle='rgba(15,8,12,.9)';ctx.lineWidth=5;ctx.stroke();
- ctx.beginPath();ctx.ellipse(ix,iy,irx*.98,iry*.98,0,0,Math.PI*2);ctx.strokeStyle='rgba(160,18,31,.55)';ctx.lineWidth=2;ctx.stroke();
- // corneal shine
- let shine=ctx.createRadialGradient(-rx*.12,-ry*.22,1,-rx*.12,-ry*.22,ry*.2);shine.addColorStop(0,'rgba(255,255,255,.25)');shine.addColorStop(1,'rgba(255,255,255,0)');
- ctx.fillStyle=shine;ctx.fillRect(-rx,-ry,rx*2,ry*2);
- ctx.restore();
- // eyelid rims: heavy black outline, red wet line
- ctx.lineCap='round';ctx.lineJoin='round';
- ctx.beginPath();ctx.moveTo(-rx,0);ctx.bezierCurveTo(-rx*.56,-ry*1.12,rx*.48,-ry*1.12,rx,0);
- ctx.strokeStyle='#050407';ctx.lineWidth=cell*2.1;ctx.stroke();
- ctx.beginPath();ctx.moveTo(-rx,0);ctx.bezierCurveTo(-rx*.52,ry*1.08,rx*.5,ry*1.08,rx,0);
- ctx.strokeStyle='#050407';ctx.lineWidth=cell*2.4;ctx.stroke();
- ctx.beginPath();ctx.moveTo(-rx*.98,-2);ctx.bezierCurveTo(-rx*.52,-ry*1.14,rx*.5,-ry*1.14,rx*.98,-2);
- ctx.strokeStyle='rgba(155,20,32,.7)';ctx.lineWidth=2;ctx.stroke();
- ctx.beginPath();ctx.moveTo(-rx*.96,3);ctx.bezierCurveTo(-rx*.5,ry*1.1,rx*.5,ry*1.1,rx*.96,3);
- ctx.strokeStyle='rgba(95,10,22,.8)';ctx.lineWidth=2;ctx.stroke();
- // lashes / torn gothic strokes
- for(let i=0;i<48;i++){let q=i/47,x=(q-.5)*rx*1.8,y=-ry*(.5+.42*Math.sin(q*Math.PI));ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+(q-.5)*18,y-ry*.12,x+(q-.5)*28,y-ry*(.18+.1*rand()));ctx.strokeStyle=`rgba(5,3,6,${.45+rand()*.45})`;ctx.lineWidth=1+rand()*2;ctx.stroke()}
- ctx.restore();
- // chromatic aberration / horizontal glitch slices
- if(glitchOn){
-  if(Math.sin(t*1.31)> .91){let gy=cy+(rand()-.5)*ry*1.7,gh=2+rand()*10,off=(rand()-.5)*18;
-   ctx.save();ctx.globalCompositeOperation='screen';ctx.fillStyle='rgba(0,220,190,.18)';ctx.fillRect(0,gy,W,gh);ctx.fillStyle='rgba(230,0,35,.2)';ctx.fillRect(off,gy+gh,W,2);ctx.restore()}
-  ctx.globalCompositeOperation='screen';
-  ctx.strokeStyle='rgba(0,190,170,.18)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(cx-2,cy,rx*.99,ry*.99,0,0,Math.PI*2);ctx.stroke();
-  ctx.strokeStyle='rgba(210,0,30,.22)';ctx.beginPath();ctx.ellipse(cx+2,cy,rx*.99,ry*.99,0,0,Math.PI*2);ctx.stroke();
-  ctx.globalCompositeOperation='source-over';
- }
- // scanlines and vignette
- ctx.fillStyle='rgba(0,0,0,.15)';for(let y=0;y<H;y+=3)ctx.fillRect(0,y,W,1);
- let vig=ctx.createRadialGradient(cx,cy,Math.min(W,H)*.17,cx,cy,Math.max(W,H)*.75);vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,'rgba(0,0,0,.78)');ctx.fillStyle=vig;ctx.fillRect(0,0,W,H);
- if(glitchOn&&rand()<.055){let gy=rand()*H;ctx.fillStyle=`rgba(170,8,25,${.08+rand()*.12})`;ctx.fillRect(0,gy,W,1+rand()*5)}
- frames++;if(now-fpsAt>1000){fps=Math.round(frames*1000/(now-fpsAt));frames=0;fpsAt=now;status.innerHTML=`[ ENGINE ONLINE ]<br>${fps} FPS · TRACKING`}
- if(now-lastReadout>120){lastReadout=now;readout.innerHTML=`<span class="r">[SHADER]</span> Gothic 3-tone Xerox Ramp | ${Math.round(cols*rows).toLocaleString('en-US')} glyphs<br><span class="c">[MOUSE]</span> yaw: ${yaw.toFixed(2)} · pitch: ${pitch.toFixed(2)} · pupil: ${pupil.toFixed(2)} · threat: ${threat.toFixed(2)}<br>[RENDER] ANATOMICAL EYEBALL / CHROMATIC ABERRATION / LIVE GLITCH`}
- }
- raf=requestAnimationFrame(draw);
-}
-raf=requestAnimationFrame(draw);
-function forceBlink(){blinkTo=1;lastBlink=performance.now()}
-document.querySelector('#blink').onclick=forceBlink;
-document.querySelector('#glitch').onclick=e=>{glitchOn=!glitchOn;e.currentTarget.textContent='GLITCH: '+(glitchOn?'ON':'OFF')};
-document.querySelector('#pause').onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?'RESUME':'PAUSE';if(!paused){t0=performance.now();raf=requestAnimationFrame(draw)}else cancelAnimationFrame(raf)};
-document.querySelector('#fs').onclick=()=>{if(!document.fullscreenElement)stage.requestFullscreen?.();else document.exitFullscreen?.()};
-addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();forceBlink()}if(e.key.toLowerCase()==='p')document.querySelector('#pause').click();if(e.key.toLowerCase()==='g')document.querySelector('#glitch').click()});
-})();
-</script>
+
+    <div class="container" id="app">
+        <div class="pulse-glow"></div>
+        <div class="ascii-canvas" id="canvas"></div>
+        <div class="tracker" id="tracker"></div>
+        <div class="vignette"></div>
+        <div class="noise-overlay"></div>
+        <div class="scanlines"></div>
+    </div>
+
+    <script>
+        // Высокая плотность
+        const COLS = 240; 
+        const ROWS = 120;  
+
+        const CHAR_HASH = '#';
+        const CHAR_BOX = '⬜';
+
+        const canvas = document.getElementById('canvas');
+        const container = document.getElementById('app');
+        const tracker = document.getElementById('tracker');
+
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+        let lastMouseX = mouseX;
+        let lastMouseY = mouseY;
+        
+        let curPupilX = 0, curPupilY = 0;
+        let curGlobeX = 0, curGlobeY = 0;
+
+        let curPupilSize = 60; 
+        let targetPupilSize = 60;
+        let isHovering = false;
+        
+        // Для отслеживания ускорения (реакция на резкие движения)
+        let lastSpeed = 0;
+
+        const EYE_W = 0.48; 
+        const EYE_H = 0.35; 
+        const IRIS_R_FACTOR = 2.5;
+
+        let charW = 0, charH = 0;
+
+        function init() {
+            resize();
+            window.addEventListener('resize', resize);
+            
+            document.addEventListener('mousemove', (e) => {
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+            });
+            
+            document.addEventListener('touchmove', (e) => {
+                if(e.touches.length > 0) {
+                    mouseX = e.touches[0].clientX;
+                    mouseY = e.touches[0].clientY;
+                    e.preventDefault();
+                }
+            }, { passive: false });
+            
+            requestAnimationFrame(loop);
+        }
+
+        function resize() {
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            
+            charW = w / COLS;
+            charH = h / ROWS;
+
+            const fontSize = charH * 1.15;
+            canvas.style.fontSize = `${fontSize}px`;
+            canvas.style.lineHeight = `${charH}px`;
+            
+            const actualCharW = fontSize * 0.6;
+            const spacing = (charW - actualCharW); 
+            canvas.style.letterSpacing = `${spacing}px`;
+
+            curPupilSize = h * 0.14;
+            targetPupilSize = curPupilSize;
+        }
+
+        function loop() {
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            // --- 1. СЛЕЖЕНИЕ ---
+            let dx = (mouseX - cx) / cx;
+            let dy = (mouseY - cy) / cy;
+            
+            const distIn = Math.hypot(dx, dy);
+            if (distIn > 1) { dx /= distIn; dy /= distIn; }
+
+            const maxPupilX = cx * EYE_W * 0.75;
+            const maxPupilY = cy * EYE_H * 0.75;
+            const targetPX = dx * maxPupilX;
+            const targetPY = dy * maxPupilY;
+
+            const maxGlobeX = cx * 0.18;
+            const maxGlobeY = cy * 0.18;
+            const targetGX = dx * maxGlobeX;
+            const targetGY = dy * maxGlobeY;
+
+            curPupilX += (targetPX - curPupilX) * 0.2;
+            curPupilY += (targetPY - curPupilY) * 0.2;
+            curGlobeX += (targetGX - curGlobeX) * 0.15;
+            curGlobeY += (targetGY - curGlobeY) * 0.15;
+
+            // --- 2. ДИНАМИКА ЗРАЧКА ---
+            const speed = Math.hypot(mouseX - lastMouseX, mouseY - lastMouseY);
+            const acceleration = Math.abs(speed - lastSpeed);
+            lastSpeed = speed;
+
+            let baseSize = h * 0.16;
+            let target = baseSize;
+
+            // Реакция на скорость
+            if (speed > 30) target = baseSize * 0.4;
+            // Реакция на ускорение (резкий рывок)
+            else if (acceleration > 15) target = baseSize * 0.35;
+            // Реакция на наведение
+            else if (isHovering) target = baseSize * 0.3;
+
+            targetPupilSize = target;
+            curPupilSize += (targetPupilSize - curPupilSize) * 0.15;
+
+            tracker.style.left = `calc(50% + ${curPupilX}px)`;
+            tracker.style.top = `calc(50% + ${curPupilY}px)`;
+            tracker.style.width = `${curPupilSize}px`;
+            tracker.style.height = `${curPupilSize}px`;
+
+            const tRect = tracker.getBoundingClientRect();
+            const tCX = tRect.left + tRect.width / 2;
+            const tCY = tRect.top + tRect.height / 2;
+            isHovering = Math.hypot(mouseX - tCX, mouseY - tCY) < curPupilSize / 2 + 10;
+
+            // --- 3. РЕНДЕРИНГ ---
+            let output = "";
+            const oCol = COLS / 2;
+            const oRow = ROWS / 2;
+
+            const rX = cx * EYE_W;
+            const rY = cy * EYE_H;
+            const irisRadius = curPupilSize * IRIS_R_FACTOR;
+
+            const hX = curPupilX - curPupilSize * 0.25;
+            const hY = curPupilY - curPupilSize * 0.35;
+            const hR = curPupilSize * 0.3;
+
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    const px = (x - oCol) * charW;
+                    const py = (y - oRow) * charH;
+
+                    const gPx = px - curGlobeX;
+                    const gPy = py - curGlobeY;
+
+                    const nx = gPx / rX;
+                    const ny = gPy / rY;
+                    
+                    let dist = ny < 0 ? Math.hypot(nx, ny * 1.25) : Math.hypot(nx, ny * 0.85);
+
+                    let char = " ";
+                    let cls = "";
+
+                    // === ФОН ===
+                    if (dist > 1.1) {
+                        if (Math.random() > 0.98) { char = CHAR_HASH; cls = "bg-noise"; }
+                    }
+                    // === ВЕКИ ===
+                    else if (dist > 0.95) {
+                        if (ny < 0) {
+                            // Верхнее веко (Стрелка)
+                            if (dist < 1.05) {
+                                char = CHAR_HASH; cls = "lash-base";
+                                // Утолщение и хвостик
+                                if (nx > 0.3) cls = "lash-thick";
+                                if (nx > 0.8) cls = "lash-smudge";
+                            } else {
+                                if (Math.random() > 0.4) { char = CHAR_HASH; cls = "lash-base"; }
+                            }
+                        } else {
+                            // Нижнее веко (Тонкая растушевка)
+                            if (dist < 1.02) { 
+                                char = CHAR_HASH; 
+                                cls = Math.random() > 0.5 ? "lash-base" : "lash-smudge"; 
+                            }
+                        }
+                    }
+                    // === ГЛАЗ ===
+                    else {
+                        const pDx = gPx - curPupilX;
+                        const pDy = gPy - curPupilY;
+                        const dPupil = Math.hypot(pDx, pDy);
+
+                        // БЕЛОК
+                        if (dPupil > irisRadius) {
+                            char = CHAR_BOX;
+                            
+                            // Сферическая тень (3D)
+                            const sphereShade = Math.pow(dist, 4);
+                            const topShadow = ny < -0.5 ? 0.4 : 0;
+                            const totalShade = sphereShade + topShadow;
+                            
+                            // Текстура вен и грязи
+                            const veinNoise = Math.sin(nx * 30) * Math.cos(ny * 20);
+                            
+                            if (totalShade > 0.75) {
+                                cls = "w-dark"; 
+                            } else if (veinNoise > 0.7 && dist > 0.4) {
+                                cls = "w-vein"; 
+                            } else if (totalShade > 0.4) {
+                                cls = "w-shadow";
+                            } else if (totalShade > 0.15) {
+                                cls = "w-mid";
+                            } else {
+                                cls = "w-bright";
+                            }
+                        }
+
+                        // РАДУЖКА И ЗРАЧОК
+                        if (dPupil < irisRadius) {
+                            const dHL = Math.hypot(gPx - hX, gPy - hY);
+                            
+                            if (dHL < hR) {
+                                char = CHAR_BOX; 
+                                cls = "highlight";
+                            } 
+                            else if (dPupil < curPupilSize / 2) {
+                                char = " "; 
+                                cls = "pupil";
+                            } 
+                            else {
+                                char = CHAR_HASH;
+                                
+                                const irisNorm = (dPupil - curPupilSize/2) / (irisRadius - curPupilSize/2);
+                                const angle = Math.atan2(pDy, pDx);
+                                
+                                // Текстура волокон
+                                const fiber1 = Math.sin(angle * 45) * 0.5 + 0.5;
+                                const fiber2 = Math.cos(angle * 18 + 0.5) * 0.5 + 0.5;
+
+                                if (irisNorm > 0.9) {
+                                    cls = "i-rim"; // Четкая обводка
+                                } else if (irisNorm < 0.15) {
+                                    cls = "i-inner"; // Темное кольцо
+                                } else {
+                                    if (fiber1 + fiber2 > 1.3) {
+                                        cls = "i-bright"; // Яркие искры
+                                    } else if (fiber1 + fiber2 < 0.5) {
+                                        cls = "i-dark"; // Темные провалы
+                                    } else if (fiber1 > 0.8) {
+                                        cls = "i-core"; // Основные волокна
+                                    } else {
+                                        cls = "i-core";
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (char !== " " && cls !== "") {
+                        output += `<span class="${cls}">${char}</span>`;
+                    } else {
+                        output += " ";
+                    }
+                }
+                output += "\n";
+            }
+
+            canvas.innerHTML = output;
+            
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
+            requestAnimationFrame(loop);
+        }
+
+        window.addEventListener('load', () => {
+            init();
+            setTimeout(resize, 100); 
+        });
+    </script>
 </body>
 </html>
