@@ -4,588 +4,802 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#050202">
-<title>Crimson Face | Talking Tom</title>
+<title>ОЛЕЖА · crimson face</title>
 <style>
-  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #050202; overflow: hidden; user-select: none; }
-  #cv { position: absolute; top: 0; left: 0; display: block; image-rendering: pixelated; }
-  
-  /* КНОПКА МИКРОФОНА */
-  #micBtn {
-    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
-    width: 66px; height: 66px; border-radius: 50%;
-    background: #160406; border: 2px solid #c8102e; color: #ff2a3c;
-    font-size: 28px; line-height: 1; z-index: 20; cursor: pointer;
-    box-shadow: 0 0 14px rgba(200,16,46,.35);
-    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-    transition: background .2s;
-    padding: 0;
+  :root{
+    --ink:#050202; --blood:#c8102e; --scarlet:#ff2a3c; --ember:#7a0d18;
+    --paper:#f2ece6; --bone:#9a8a84; --ash:#5a4a44; --panel:#120406;
   }
-  #micBtn.rec { background: #7a0d18; border-color: #ff2a3c; animation: pulse 1s infinite; }
-  #micBtn.play { background: #2a2a2a; border-color: #9a8a84; }
-  @keyframes pulse {
-    0%,100% { box-shadow: 0 0 8px rgba(255,42,60,.4); }
-    50% { box-shadow: 0 0 24px rgba(255,42,60,.95); }
+  html,body{margin:0;padding:0;width:100%;height:100%;background:var(--ink);overflow:hidden;
+    user-select:none;-webkit-user-select:none;font-family:'Consolas','Courier New',monospace;}
+  #cv{position:absolute;inset:0;display:block;image-rendering:pixelated;}
+
+  /* ===== нижние кнопки ===== */
+  #dock{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:16px;z-index:30;}
+  .round{width:66px;height:66px;border-radius:50%;background:#160406;border:2px solid var(--blood);
+    color:var(--scarlet);font-size:26px;line-height:1;cursor:pointer;padding:0;
+    box-shadow:0 0 14px rgba(200,16,46,.35);-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+    display:flex;align-items:center;justify-content:center;transition:background .2s,box-shadow .2s,transform .1s;}
+  .round:active{transform:scale(.93);}
+  #micBtn.rec{background:var(--ember);border-color:var(--scarlet);animation:pulse 1s infinite;}
+  #micBtn.play{background:#2a2a2a;border-color:var(--bone);}
+  #aheBtn svg{width:46px;height:46px;display:block;}
+  #aheBtn.on{background:var(--ember);border-color:var(--scarlet);box-shadow:0 0 26px rgba(255,42,60,.85);animation:pulse 1.4s infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 0 8px rgba(255,42,60,.4)}50%{box-shadow:0 0 26px rgba(255,42,60,.95)}}
+
+  /* ===== шестерёнка настроек ===== */
+  #gearBtn{position:fixed;top:12px;left:12px;z-index:60;width:46px;height:46px;border-radius:50%;
+    background:#160406;border:2px solid var(--blood);color:var(--scarlet);font-size:21px;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;transition:transform .35s,background .2s;display:flex;
+    align-items:center;justify-content:center;padding:0;}
+  #gearBtn.open{transform:rotate(90deg);background:var(--ember);}
+  #gearBtn.muted::after{content:'🔇';position:absolute;right:-4px;bottom:-4px;font-size:12px;
+    background:#160406;border:1px solid var(--blood);border-radius:50%;padding:1px;}
+
+  #perfChip{position:fixed;top:16px;right:14px;z-index:40;font-size:9px;letter-spacing:1.5px;
+    color:var(--ash);background:rgba(18,4,6,.7);border:1px solid rgba(200,16,46,.3);
+    padding:5px 9px;border-radius:20px;pointer-events:none;}
+  #perfChip b{color:var(--scarlet);font-weight:normal;}
+
+  /* ===== панель настроек ===== */
+  #panel{position:fixed;top:0;right:0;bottom:0;width:276px;z-index:55;
+    background:rgba(18,4,6,.94);border-left:1px solid rgba(200,16,46,.5);
+    backdrop-filter:blur(8px);padding:14px 14px 20px;overflow-y:auto;
+    transform:translateX(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);
+    box-shadow:-10px 0 40px rgba(0,0,0,.7);}
+  #panel.open{transform:translateX(0);}
+  #panel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;}
+  #panel h1{margin:0;font-size:14px;letter-spacing:4px;color:var(--scarlet);text-shadow:0 0 8px rgba(255,42,60,.5);}
+  #panel .sub{font-size:9px;letter-spacing:2px;color:var(--ash);margin-bottom:10px;}
+  #closeBtn{background:none;border:1px solid var(--blood);color:var(--bone);width:26px;height:26px;
+    border-radius:50%;cursor:pointer;font-size:12px;line-height:1;padding:0;}
+  #closeBtn:hover{background:var(--ember);color:var(--paper);}
+  .grp{font-size:9px;letter-spacing:2px;color:var(--ash);margin:12px 0 6px;border-bottom:1px solid rgba(200,16,46,.25);padding-bottom:3px;}
+  .ctl{display:block;margin:0 0 9px;}
+  .ctl span{display:flex;justify-content:space-between;font-size:10px;letter-spacing:1px;color:var(--bone);margin-bottom:3px;}
+  .ctl span b{color:var(--scarlet);font-weight:normal;}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:14px;background:transparent;cursor:pointer;margin:0;}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--ember),var(--blood));border-radius:2px;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--scarlet);
+    border:2px solid var(--paper);margin-top:-5px;box-shadow:0 0 8px rgba(255,42,60,.8);}
+  input[type=range]::-moz-range-track{height:4px;background:linear-gradient(90deg,var(--ember),var(--blood));border-radius:2px;}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--scarlet);border:2px solid var(--paper);}
+  .switch{display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:1px;color:var(--bone);margin:0 0 9px;cursor:pointer;}
+  .switch input{display:none;}
+  .switch i{width:34px;height:16px;border-radius:8px;background:#2a1013;border:1px solid var(--ash);position:relative;transition:.2s;flex:none;}
+  .switch i:after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--ash);transition:.2s;}
+  .switch input:checked + i{background:var(--ember);border-color:var(--scarlet);}
+  .switch input:checked + i:after{left:20px;background:var(--scarlet);box-shadow:0 0 6px var(--scarlet);}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px;}
+  .seg button{background:#1c0709;border:1px solid rgba(200,16,46,.5);color:var(--bone);font-family:inherit;
+    font-size:9px;letter-spacing:.5px;padding:7px 2px;border-radius:6px;cursor:pointer;transition:.15s;}
+  .seg button:hover{background:var(--ember);color:var(--paper);}
+  .seg button.on{background:var(--blood);border-color:var(--scarlet);color:var(--paper);box-shadow:0 0 10px rgba(255,42,60,.5);}
+  .btnrow{display:flex;gap:6px;margin-top:12px;}
+  .pbtn{flex:1;background:#1c0709;border:1px solid var(--blood);color:var(--bone);font-family:inherit;font-size:9px;
+    letter-spacing:1px;padding:8px 2px;border-radius:6px;cursor:pointer;transition:.15s;}
+  .pbtn:hover{background:var(--ember);color:var(--paper);}
+  .pbtn:active{transform:scale(.95);}
+  #panel::-webkit-scrollbar{width:6px;}
+  #panel::-webkit-scrollbar-track{background:#1a0709;}
+  #panel::-webkit-scrollbar-thumb{background:var(--blood);border-radius:3px;}
+  #panel::-webkit-scrollbar-thumb:hover{background:var(--scarlet);}
+  #panel{scrollbar-width:thin;scrollbar-color:var(--blood) #1a0709;}
+
+  @media (max-width:700px){
+    #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:68vh;border-left:none;
+      border-top:1px solid rgba(200,16,46,.5);border-radius:14px 14px 0 0;
+      transform:translateY(105%);}
+    #panel.open{transform:translateY(0);}
+    #dock{bottom:16px;}
   }
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
-<button id="micBtn">🎤</button>
+<button id="gearBtn" title="настройки Олежи" aria-expanded="false">⚙</button>
+<div id="perfChip">AUTO · <b id="pcDen">—</b> · <span id="pcTier">…</span></div>
+
+<aside id="panel" aria-label="настройки Олежи">
+  <header><h1>ОЛЕЖА</h1><button id="closeBtn" title="закрыть">✕</button></header>
+  <div class="sub">НАСТРОЙКИ ЛИЦА И ГОЛОСА</div>
+
+  <div class="grp">ГЛАЗА</div>
+  <label class="ctl"><span>НАКЛОН ГЛАЗ <b id="vTilt"></b></span><input type="range" id="cTilt" min="-25" max="25" step="1"></label>
+  <label class="ctl"><span>РАЗМЕР ЗРАЧКА <b id="vPup"></b></span><input type="range" id="cPup" min="0.6" max="2.2" step="0.01"></label>
+  <label class="ctl"><span>ВЗГЛЯД (слежение) <b id="vTrack"></b></span><input type="range" id="cTrack" min="0.1" max="0.8" step="0.01"></label>
+  <label class="ctl"><span>РАЗМЕР ГЛАЗ <b id="vSize"></b></span><input type="range" id="cSize" min="0.6" max="1.3" step="0.01"></label>
+  <label class="ctl"><span>РАССТОЯНИЕ <b id="vGap"></b></span><input type="range" id="cGap" min="2.2" max="3.6" step="0.01"></label>
+  <label class="ctl"><span>МОРГАНИЕ <b id="vBlink"></b></span><input type="range" id="cBlink" min="0" max="1" step="0.01"></label>
+  <label class="switch"><span>БРОВИ В АХЕГАО</span><input type="checkbox" id="cBrows"><i></i></label>
+
+  <div class="grp">РОТ</div>
+  <div class="seg" id="mouthSeg">
+    <button data-m="w">W+зуб</button>
+    <button data-m="smile">УЛЫБКА</button>
+    <button data-m="cat">КОТ :3</button>
+    <button data-m="line">ЛИНИЯ</button>
+    <button data-m="o">О</button>
+    <button data-m="ahe">ЯЗЫК</button>
+  </div>
+  <label class="ctl"><span>ДЛИНА ЯЗЫКА <b id="vTong"></b></span><input type="range" id="cTong" min="0.4" max="1.6" step="0.01"></label>
+  <label class="ctl"><span>СЛЮНА <b id="vDrool"></b></span><input type="range" id="cDrool" min="0" max="1.5" step="0.01"></label>
+
+  <div class="grp">ЛИЦО / ГРАФИКА</div>
+  <label class="ctl"><span>КРАСНЫЙ <b id="vRed"></b></span><input type="range" id="cRed" min="0" max="1" step="0.01"></label>
+  <label class="ctl"><span>РУМЯНЕЦ <b id="vBlush"></b></span><input type="range" id="cBlush" min="0" max="1.5" step="0.01"></label>
+  <label class="switch"><span>КАПЛИ ПОТА</span><input type="checkbox" id="cSweat"><i></i></label>
+  <label class="ctl"><span>ПЛОТНОСТЬ <b id="vDen"></b></span><input type="range" id="cDen" min="150" max="500" step="10"></label>
+  <label class="switch"><span>АВТО-ПЛОТНОСТЬ</span><input type="checkbox" id="cAuto"><i></i></label>
+
+  <div class="grp">ГОЛОС ОЛЕЖИ</div>
+  <label class="switch"><span>ЗВУК ВКЛ</span><input type="checkbox" id="cSound"><i></i></label>
+  <label class="ctl"><span>ГОЛОС ОЛЕЖИ <b id="vVoice"></b></span><input type="range" id="cVoice" min="1.1" max="2" step="0.01"></label>
+  <label class="ctl"><span>ТИШИНА ДО ПОВТОРА, с <b id="vSil"></b></span><input type="range" id="cSil" min="1" max="5" step="0.1"></label>
+
+  <div class="btnrow">
+    <button class="pbtn" id="bReset">СБРОС</button>
+    <button class="pbtn" id="bRand">РАНДОМ</button>
+    <button class="pbtn" id="bPng">PNG</button>
+  </div>
+</aside>
+
+<div id="dock">
+  <button class="round" id="aheBtn" title="ахегао" aria-pressed="false">
+    <svg viewBox="0 0 64 64" fill="none" stroke-linecap="round">
+      <path d="M10 12 Q18 7 26 11" stroke="#f2ece6" stroke-width="2"/>
+      <path d="M38 11 Q46 7 54 12" stroke="#f2ece6" stroke-width="2"/>
+      <path d="M9 22 Q17 17 26 22" stroke="#f2ece6" stroke-width="2.4"/>
+      <path d="M38 22 Q47 17 55 22" stroke="#f2ece6" stroke-width="2.4"/>
+      <circle cx="18" cy="20.5" r="2.6" fill="#ff2a3c"/>
+      <circle cx="46" cy="20.5" r="2.6" fill="#ff2a3c"/>
+      <path d="M11 25 Q17 27 24 25" stroke="#9a8a84" stroke-width="1.2"/>
+      <path d="M40 25 Q47 27 53 25" stroke="#9a8a84" stroke-width="1.2"/>
+      <g stroke="#c8102e" stroke-width="1">
+        <path d="M8 30 l6 -3"/><path d="M11 33 l6 -3"/><path d="M14 36 l6 -3"/>
+        <path d="M44 30 l6 -3"/><path d="M47 33 l6 -3"/><path d="M50 36 l6 -3"/>
+      </g>
+      <path d="M56 30 q3 4 0 6 q-3 -2 0 -6" fill="#f2ece6"/>
+      <path d="M22 38 Q27 35 32 37 Q37 35 42 38 Q40 44 32 44 Q24 44 22 38 Z" fill="#050202" stroke="#f2ece6" stroke-width="2"/>
+      <path d="M28 41 Q25 50 27 57 Q29 61 32 58 Q36 51 36 41 Z" fill="#c8102e" stroke="#f2ece6" stroke-width="1.6"/>
+      <path d="M31 43 Q29 51 30 56" stroke="#7a0d18" stroke-width="1.4"/>
+      <path d="M28 60 q-1 3 0 4" stroke="#f2ece6" stroke-width="1.2"/>
+      <path d="M36 50 q2 5 1 9" stroke="#f2ece6" stroke-width="1.2"/>
+    </svg>
+  </button>
+  <button class="round" id="micBtn" title="микрофон · Олежа повторит">🎤</button>
+</div>
 
 <script>
-/**
- * CRIMSON FACE ENGINE v48.0 (TALKING TOM BUTTON)
- * - Отдельная кнопка микрофона (вкл/выкл)
- * - Автостоп по тишине 2.5с -> воспроизведение
- * - Голос как у Talking Tom: playbackRate 1.4 (выше + чуть быстрее)
- * - Шум не удаляется, а приглушается noise-gate
- */
 (function(){
 "use strict";
 
-const IS_MOBILE = window.innerWidth < 600;
-const TARGET_COLS = IS_MOBILE ? 250 : 500;
+/* ===== ПАРАМЕТРЫ ОЛЕЖИ ===== */
+const DEF = {
+  tilt:0, pup:1, track:0.33, size:1, gap:2.5, blink:0.5, brows:true,
+  mouth:'w', tong:1, drool:0.8,
+  red:0.8, blush:0.9, sweat:true, den:500, autoDen:true,
+  muted:false, voice:1.4, silence:2.5
+};
+const P = Object.assign({}, DEF);
+const AHE_PITCH=-0.74, AHE_YAW=0.42;
+const CHAR_SQUARE='⬜', CHAR_HASH='#', IT=1024;
+const IS_MOBILE = () => window.innerWidth < 700;
 
-const IT = 1024; 
-const CHAR_SQUARE = '⬜';
-const CHAR_HASH = '#';
-
-const PALETTE = [];
-function generatePalette() {
-  for(let i=0; i<20; i++) {
-    const t = i/19;
-    PALETTE.push({ c: CHAR_HASH, r: Math.floor(t*20), g: 0, b: 0, a: 1.0 });
-  }
-  for(let i=0; i<40; i++) {
-    const t = i/39;
-    PALETTE.push({ c: CHAR_HASH, r: Math.floor(100 + t*155), g: Math.floor(t*5), b: Math.floor(t*5), a: 1.0 });
-  }
-  for(let i=0; i<20; i++) {
-    const t = i/19;
-    const val = Math.floor(150 + t*105);
-    PALETTE.push({ c: CHAR_SQUARE, r: val, g: val, b: val, a: 1.0 });
-  }
+/* ===== АВТО-МОЩНОСТЬ ===== */
+const TIERS=[{den:220,size:1.12,name:'LOW'},{den:320,size:1.06,name:'MID'},{den:500,size:1.00,name:'HIGH'}];
+let tier=2, tierCooldown=0;
+function guessTier(){
+  const cores=navigator.hardwareConcurrency||4, mem=navigator.deviceMemory||4;
+  const small=Math.min(screen.width,screen.height)<500;
+  let t=2;
+  if(cores<=4||mem<=4)t=1;
+  if(cores<=2||mem<=2)t=0;
+  if(small&&t===2)t=1;
+  return t;
 }
-generatePalette();
-const PLEN = PALETTE.length;
-
-const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d', { alpha: false });
-const micBtn = document.getElementById('micBtn');
-
-let W, H, cols, rows, cw, ch, ASPECT;
-let time = 0;
-let mx = 0, my = 0;
-
-const eyes = [
-  { cx: 0, cy: 0, radius: 0, yaw: 0, pitch: 0, pupilSize: 1.0 },
-  { cx: 0, cy: 0, radius: 0, yaw: 0, pitch: 0, pupilSize: 1.0 }
-];
-
-const mouth = { cx: 0, cy: 0, width: 0 };
-let globalBlink = 0;
-let blinkTimer = Math.random() * 3;
-
-const irisData = new Float32Array(IT * IT);
-let batches = [];
-for(let i=0; i<PLEN; i++) batches[i] = [];
-
-// === АУДИО ===
-let audioCtx = null;
-let mediaRecorder = null;
-let audioChunks = [];
-let isRecording = false;
-let isPlaying = false;
-let currentSource = null;
-let recAnalyser = null;   // для громкости записи
-let playAnalyser = null;  // для громкости воспроизведения
-let mouthVolume = 0;
-let audioStream = null;
-let micSourceNode = null;
-
-let heardVoice = false;
-let lastVoiceTime = 0;
-
-// НАСТРОЙКИ TOM
-const TOM_RATE = 1.4;          // выше питч + чуть быстрее (классика Тома)
-const SILENCE_TIMEOUT = 2500;  // 2.5 сек тишины -> автостоп
-const VOICE_THRESHOLD = 0.06;  // порог "говорит"
-const GATE_THRESHOLD = 0.02;   // ниже этого RMS = шум
-const GATE_ATTENUATION = 0.25; // шум тише в 4 раза
-
-let mouthIsOpen = false;
-const OPEN_THRESHOLD = 0.25;
-const CLOSE_THRESHOLD = 0.12;
-
-function initAudio() {
-  if (audioCtx) return;
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  recAnalyser = audioCtx.createAnalyser();
-  recAnalyser.fftSize = 256;
-  recAnalyser.smoothingTimeConstant = 0.6;
-  playAnalyser = audioCtx.createAnalyser();
-  playAnalyser.fftSize = 256;
-  playAnalyser.smoothingTimeConstant = 0.6;
-  playAnalyser.connect(audioCtx.destination);
+function applyTier(t){
+  tier=clamp(t,0,2);
+  let den=TIERS[tier].den;
+  if(IS_MOBILE()) den=Math.min(den, tier===2?340:(tier===1?280:200));
+  P.den=den;
+  document.getElementById('pcDen').textContent=den;
+  document.getElementById('pcTier').textContent=TIERS[tier].name;
+  const s=document.getElementById('cDen'); if(s){s.value=den;document.getElementById('vDen').textContent=den;}
+  resize();
 }
-
-function setBtn(state) {
-  micBtn.className = '';
-  if (state === 'rec') { micBtn.classList.add('rec'); micBtn.textContent = '⏹'; }
-  else if (state === 'play') { micBtn.classList.add('play'); micBtn.textContent = '🔊'; }
-  else { micBtn.textContent = '🎤'; }
-}
-
-async function startRecording() {
-  if (isPlaying || isRecording) return;
-  try {
-    initAudio();
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
-    
-    // Без шумодава — шум просто приглушим позже
-    audioStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 }
-    });
-    
-    micSourceNode = audioCtx.createMediaStreamSource(audioStream);
-    micSourceNode.connect(recAnalyser); // только анализ, НЕ в динамики
-    
-    mediaRecorder = new MediaRecorder(audioStream);
-    audioChunks = [];
-    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
-    mediaRecorder.onstop = async () => {
-      if (audioStream) audioStream.getTracks().forEach(t => t.stop());
-      if (micSourceNode) { try { micSourceNode.disconnect(); } catch(e){} micSourceNode = null; }
-      try {
-        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
-        if (blob.size < 800) { setBtn('idle'); return; }
-        const buf = await audioCtx.decodeAudioData(await blob.arrayBuffer());
-        applyNoiseGate(buf);
-        playBuffer(buf);
-      } catch(e) { console.error(e); setBtn('idle'); }
-    };
-    
-    mediaRecorder.start();
-    isRecording = true;
-    heardVoice = false;
-    lastVoiceTime = performance.now();
-    setBtn('rec');
-  } catch(e) {
-    console.error('Микрофон:', e);
-    setBtn('idle');
+let fpsAcc=0,fpsFrames=0,fpsWindow=0;
+function perfSample(dt){
+  if(!P.autoDen) return;
+  fpsAcc+=dt; fpsFrames++; fpsWindow+=dt;
+  if(fpsWindow>=1.5){
+    const fps=fpsFrames/fpsAcc; fpsAcc=0;fpsFrames=0;fpsWindow=0;
+    if(tierCooldown>0){tierCooldown-=1.5;return;}
+    if(fps<26&&tier>0){applyTier(tier-1);tierCooldown=4;}
+    else if(fps>55&&tier<guessTier()){applyTier(tier+1);tierCooldown=5;}
   }
 }
 
-function stopRecording() {
-  if (mediaRecorder && isRecording && mediaRecorder.state !== 'inactive') {
-    mediaRecorder.stop();
-  }
-  isRecording = false;
+/* ===== ПАЛИТРА ===== */
+let PALETTE=[],PLEN=0,batches=[];
+function buildPalette(){
+  PALETTE=[];
+  for(let i=0;i<20;i++){const t=i/19;PALETTE.push({c:CHAR_HASH,r:Math.floor(t*20),g:0,b:0});}
+  for(let i=0;i<40;i++){const t=i/39,s=P.red;
+    PALETTE.push({c:CHAR_HASH,r:Math.floor(60+s*40+t*(90+s*65)),g:Math.floor(t*(4+s*4)),b:Math.floor(t*(4+s*4))});}
+  for(let i=0;i<20;i++){const t=i/19,v=Math.floor(150+t*105);PALETTE.push({c:CHAR_SQUARE,r:v,g:v,b:v});}
+  PLEN=PALETTE.length;
+  batches=Array.from({length:PLEN},()=>[]);
 }
 
-function stopPlayback() {
-  if (currentSource) { try { currentSource.stop(); } catch(e){} currentSource = null; }
-  isPlaying = false;
-  mouthVolume = 0;
-  mouthIsOpen = false;
-  setBtn('idle');
+/* ===== STATE ===== */
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d',{alpha:false});
+let W,H,cols,rows,cw,ch,ASPECT,time=0,mx=0,my=0;
+const eyes=[{cx:0,cy:0,radius:0,yaw:0,pitch:0,pupilSize:1},{cx:0,cy:0,radius:0,yaw:0,pitch:0,pupilSize:1}];
+const mouth={cx:0,cy:0,width:0};
+let globalBlink=0,blinkTimer=Math.random()*3,aheAmt=0,aheOn=false;
+
+const irisData=new Float32Array(IT*IT);
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+const lerp=(a,b,t)=>a+(b-a)*t;
+function smoothstep(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
+function hash(x,y){const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);}
+
+function generateIrisTexture(){
+  const half=IT/2;
+  for(let y=0;y<IT;y++){const dy=(y-half)/half;
+    for(let x=0;x<IT;x++){const dx=(x-half)/half,d2=dx*dx+dy*dy;
+      if(d2>1){irisData[y*IT+x]=0;continue;}
+      const d=Math.sqrt(d2),a=Math.atan2(dy,dx);
+      const streaks=Math.pow(Math.abs(Math.sin(a*50+d*12)),3.5);
+      const fine=Math.pow(Math.abs(Math.sin(a*120-d*20)),4.0);
+      const bursts=Math.max(0,Math.sin(a*28+d*7))*Math.exp(-Math.pow((d-.5)/.25,2));
+      let val=streaks*.7+fine*.4+bursts*.6;
+      val+=Math.exp(-Math.pow((d-.4)/.06,2))+Math.exp(-Math.pow((d-.72)/.05,2))*.7;
+      val*=smoothstep(0,.1,d)*(1-smoothstep(.9,1,d));
+      if(hash(x*2.1,y*1.9)>.975)val=1.5;
+      irisData[y*IT+x]=clamp(val,0,1.5);
+    }}
 }
 
-// ПРИГЛУШЕНИЕ ШУМА (не удаление): тихие окна -> тише в 4 раза
-function applyNoiseGate(buffer) {
-  const win = 1024;
-  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
-    const data = buffer.getChannelData(ch);
-    let prevGain = 1;
-    for (let i = 0; i < data.length; i += win) {
-      const end = Math.min(i + win, data.length);
-      let sum = 0;
-      for (let j = i; j < end; j++) sum += data[j] * data[j];
-      const rms = Math.sqrt(sum / (end - i));
-      const targetGain = rms < GATE_THRESHOLD ? GATE_ATTENUATION : 1.0;
-      // плавный переход чтобы не щёлкало
-      for (let j = i; j < end; j++) {
-        const t = (j - i) / (end - i);
-        const g = prevGain + (targetGain - prevGain) * t;
-        data[j] *= g;
-      }
-      prevGain = targetGain;
-    }
-  }
-  return buffer;
+function resize(){
+  W=window.innerWidth;H=window.innerHeight;
+  cv.width=W;cv.height=H;
+  const fontSize=(W/P.den)/0.6;
+  ctx.font=fontSize+'px "Consolas",monospace';
+  ctx.textBaseline='middle';ctx.textAlign='center';
+  cw=ctx.measureText(CHAR_SQUARE).width;ch=fontSize*1.2;
+  ASPECT=ch/cw;
+  cols=Math.ceil(W/cw);rows=Math.ceil(H/ch);
+  const maxRadius=Math.min(W*0.35,H*0.45)/2*(IS_MOBILE()?0.95:1)*P.size;
+  const spacing=maxRadius*P.gap;
+  const ecy=H*(IS_MOBILE()?0.36:0.34);
+  eyes[0].cx=W/2-spacing/2;eyes[1].cx=W/2+spacing/2;
+  eyes[0].cy=eyes[1].cy=ecy;
+  eyes[0].radius=eyes[1].radius=maxRadius;
+  mouth.cx=W/2;mouth.width=maxRadius*1.8;
+  mouth.cy=Math.min(ecy+maxRadius*1.45,H-180);
 }
 
-function playBuffer(buffer) {
-  if (isPlaying) return;
-  isPlaying = true;
-  mouthIsOpen = false;
-  
-  currentSource = audioCtx.createBufferSource();
-  currentSource.buffer = buffer;
-  currentSource.playbackRate.value = TOM_RATE; //Tom-эффект: выше + быстрее
-  
-  currentSource.connect(playAnalyser);
-  currentSource.onended = () => {
-    isPlaying = false;
-    mouthVolume = 0;
-    mouthIsOpen = false;
-    setBtn('idle');
-  };
-  currentSource.start();
-  setBtn('play');
+function drawCell(c,r,idx){
+  if(idx<0||idx>=PLEN||c<0||c>=cols||r<0||r>=rows)return;
+  batches[idx].push({x:(c+.5)*cw,y:(r+.5)*ch});
 }
+function drawLineCell(c,r,idx){drawCell(c,r,idx);if(cw<2)drawCell(c,r+1,idx);}
 
-function getAudioVolume() {
-  const an = isPlaying ? playAnalyser : (isRecording ? recAnalyser : null);
-  if (!an) return 0;
-  const data = new Uint8Array(an.frequencyBinCount);
-  an.getByteFrequencyData(data);
-  let sum = 0;
-  for (let i = 0; i < data.length; i++) sum += data[i];
-  return sum / data.length / 255;
-}
+/* ===== ГЛАЗА (с наклоном) ===== */
+function renderEye(eye,isLeft){
+  const T=(isLeft?1:-1)*P.tilt*Math.PI/180;
+  const cT=Math.cos(T),sT=Math.sin(T);
+  const cy_=Math.cos(eye.yaw),sy_=Math.sin(eye.yaw);
+  const cp=Math.cos(eye.pitch),sp=Math.sin(eye.pitch);
+  const rot=time*.03,cr=Math.cos(rot),sr=Math.sin(rot);
+  const ox=eye.radius*(sy_*.8-.12), oy=eye.radius*(sp*.8-.12);
+  const lx=eye.cx+ox*cT+oy*sT, ly=eye.cy-ox*sT+oy*cT;
+  const lSize=eye.radius*.06;
+  const pRadNorm=(0.28/(eye.pupilSize*P.pup))/0.35, pRad2=pRadNorm*pRadNorm;
 
-// === ГРАФИКА ===
-function clamp(v, min, max) { return v < min ? min : (v > max ? max : v); }
-function smoothstep(e0, e1, x) {
-  const t = clamp((x - e0) / (e1 - e0), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-function hash(x, y) {
-  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-  return s - Math.floor(s);
-}
-
-function generateIrisTexture() {
-  const half = IT / 2;
-  for (let y = 0; y < IT; y++) {
-    const dy = (y - half) / half;
-    for (let x = 0; x < IT; x++) {
-      const dx = (x - half) / half;
-      const d2 = dx*dx + dy*dy;
-      if (d2 > 1) { irisData[y*IT+x] = 0; continue; }
-      const d = Math.sqrt(d2);
-      const a = Math.atan2(dy, dx);
-      const streaks = Math.pow(Math.abs(Math.sin(a*50 + d*12)), 3.5);
-      const fine = Math.pow(Math.abs(Math.sin(a*120 - d*20)), 4.0);
-      const bursts = Math.max(0, Math.sin(a*28 + d*7)) * Math.exp(-Math.pow((d-0.5)/0.25, 2));
-      let val = (streaks*0.7 + fine*0.4 + bursts*0.6);
-      const ring1 = Math.exp(-Math.pow((d - 0.4)/0.06, 2));
-      const ring2 = Math.exp(-Math.pow((d - 0.72)/0.05, 2));
-      val += ring1 * 1.0 + ring2 * 0.7;
-      val *= smoothstep(0, 0.1, d) * (1 - smoothstep(0.9, 1, d));
-      if (hash(x*2.1, y*1.9) > 0.975) val = 1.5;
-      irisData[y*IT+x] = clamp(val, 0, 1.5);
-    }
-  }
-}
-
-function resize() {
-  W = window.innerWidth; H = window.innerHeight;
-  cv.width = W; cv.height = H;
-  const mCtx = document.createElement('canvas').getContext('2d');
-  mCtx.font = `10px "Consolas", monospace`;
-  const targetCellWidth = W / TARGET_COLS;
-  const fontSize = targetCellWidth / 0.6; 
-  ctx.font = `${fontSize}px "Consolas", monospace`;
-  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  const m = ctx.measureText(CHAR_SQUARE);
-  cw = m.width; ch = fontSize * 1.2; 
-  ASPECT = ch / cw; 
-  cols = Math.ceil(W / cw); rows = Math.ceil(H / ch);
-  const scaleFactor = IS_MOBILE ? 0.95 : 1.0;
-  const maxRadius = Math.min(W * 0.35, H * 0.45) / 2 * scaleFactor;
-  const spacing = maxRadius * 2.8;
-  eyes[0].cx = W/2 - spacing/2; eyes[0].cy = H * 0.38; eyes[0].radius = maxRadius;
-  eyes[1].cx = W/2 + spacing/2; eyes[1].cy = H * 0.38; eyes[1].radius = maxRadius;
-  mouth.cx = W / 2; mouth.cy = eyes[0].cy + maxRadius * 1.4; 
-  mouth.width = maxRadius * 1.8;
-}
-
-function drawCell(c, r, paletteIdx) {
-  if (paletteIdx < 0 || paletteIdx >= PLEN) return;
-  batches[paletteIdx].push({ x: (c + 0.5) * cw, y: (r + 0.5) * ch });
-}
-
-function renderEye(eye, isLeft) {
-  const cosYaw = Math.cos(eye.yaw), sinYaw = Math.sin(eye.yaw);
-  const cosPitch = Math.cos(eye.pitch), sinPitch = Math.sin(eye.pitch);
-  const rot = time * 0.03;
-  const cosRot = Math.cos(rot), sinRot = Math.sin(rot);
-  const lx = eye.cx + eye.radius * (sinYaw * cosPitch * 0.8 - 0.18);
-  const ly = eye.cy - eye.radius * (sinPitch * 0.8 + 0.18);
-  const lSize = eye.radius * 0.06;
-  const pRadNorm = (0.28 / eye.pupilSize) / 0.35; 
-  const pRad2 = pRadNorm * pRadNorm;
-  
-  for (let r = 0; r < rows; r++) {
-    const py = (r + 0.5) * ch;
-    const vy = ((py - eye.cy) / eye.radius) / ASPECT; 
-    for (let c = 0; c < cols; c++) {
-      const px = (c + 0.5) * cw;
-      const vx = (px - eye.cx) / eye.radius; 
-      const lidWidth = 1.0 - vx*vx;
-      if (lidWidth < 0) continue; 
-      const topLidY = Math.sqrt(lidWidth) * 0.68;
-      const botLidY = Math.sqrt(lidWidth) * 0.58;
-      const curTop = topLidY * (1 - globalBlink);
-      const curBot = -botLidY * (1 - globalBlink);
-      const insideEye = (vy < curTop && vy > curBot && Math.abs(vx) < 0.98);
-      
-      if (!insideEye) {
-        const distToTop = vy - curTop;
-        const distToBot = curBot - vy;
-        const isOuterCorner = isLeft ? (vx > 0.78 && vx < 1.25) : (vx < -0.78 && vx > -1.25);
-        if (vy <= curTop && distToTop > -0.18) {
-          if (isOuterCorner) {
-             const wingY = curTop - (Math.abs(vx) - 0.78) * 0.55;
-             if (Math.abs(vy - wingY) < 0.12) { drawCell(c, r, 65); continue; }
-          }
-          if (distToTop > -0.09) { drawCell(c, r, 2); continue; }
-          if (distToTop > -0.20) { drawCell(c, r, 5); continue; }
+  for(let r=0;r<rows;r++){
+    const py=(r+.5)*ch;
+    const ry0=((py-eye.cy)/eye.radius)/ASPECT;
+    if(ry0>1.6||ry0<-1.6)continue;
+    for(let c=0;c<cols;c++){
+      const px=(c+.5)*cw;
+      const rx0=(px-eye.cx)/eye.radius;
+      const vx=rx0*cT-ry0*sT, vy=rx0*sT+ry0*cT;
+      const lidWidth=1-vx*vx;if(lidWidth<0)continue;
+      const curTop=Math.sqrt(lidWidth)*.68*(1-globalBlink);
+      const curBot=-Math.sqrt(lidWidth)*.58*(1-globalBlink);
+      const inside=(vy<curTop&&vy>curBot&&Math.abs(vx)<.98);
+      if(!inside){
+        const dT=vy-curTop,dB=curBot-vy;
+        const outer=isLeft?(vx>.78&&vx<1.25):(vx<-.78&&vx>-1.25);
+        if(vy<=curTop&&dT>-.18){
+          if(outer){const wY=curTop-(Math.abs(vx)-.78)*.55;
+            if(Math.abs(vy-wY)<.12){drawCell(c,r,65);continue;}}
+          if(dT>-.09){drawCell(c,r,2);continue;}
+          if(dT>-.20){drawCell(c,r,5);continue;}
         }
-        if (vy >= curBot && distToBot > -0.14) {
-          if (distToBot > -0.07) { drawCell(c, r, 3); continue; }
-        }
-        if ((Math.abs(distToTop) < 0.07 || Math.abs(distToBot) < 0.07) && hash(c*3.3, r*7.1) > 0.85) {
-           drawCell(c, r, 78); continue;
-        }
+        if(vy>=curBot&&dB>-.14&&dB>-.07){drawCell(c,r,3);continue;}
+        if((Math.abs(dT)<.07||Math.abs(dB)<.07)&&hash(c*3.3,r*7.1)>.85){drawCell(c,r,78);continue;}
         continue;
       }
-      
-      const r2 = vx*vx + vy*vy;
-      if (r2 > 1) continue;
-      const z = Math.sqrt(1 - r2);
-      const x1 = vx * cosYaw - z * sinYaw; 
-      const z1 = vx * sinYaw + z * cosYaw;
-      const y2 = vy * cosPitch - z1 * sinPitch;
-      const rx = x1 / 0.35; const ry = y2 / 0.35;
-      const rr2 = rx*rx + ry*ry;
-      let palIdx = -1;
-      const ddx = px - lx, ddy = py - ly;
-      if (ddx*ddx + ddy*ddy < lSize*lSize) palIdx = PLEN - 1; 
-      else if (rr2 <= pRad2) palIdx = 0;
-      else if (rr2 <= 1.05 && rr2 > 0.95) palIdx = 1;
-      else if (rr2 <= 1.0) {
-        const tx = rx * cosRot - ry * sinRot;
-        const ty = rx * sinRot + ry * cosRot;
-        const tu = Math.floor((tx + 1) * 0.5 * IT);
-        const tv = Math.floor((ty + 1) * 0.5 * IT);
-        if (tu >= 0 && tu < IT && tv >= 0 && tv < IT) {
-          const fib = irisData[tv * IT + tu];
-          const redStart = 20; const redEnd = 60;
-          palIdx = redStart + Math.floor(clamp(fib * 1.3, 0, 1) * (redEnd - redStart));
-          if (rr2 < pRad2 + 0.05) palIdx = Math.min(palIdx + 15, redEnd);
+      const r2=vx*vx+vy*vy;if(r2>1)continue;
+      const z=Math.sqrt(1-r2);
+      const x1=vx*cy_-z*sy_,z1=vx*sy_+z*cy_,y2=vy*cp-z1*sp;
+      const rx=x1/.35,ry=y2/.35,rr2=rx*rx+ry*ry;
+      let idx=-1;
+      const ddx=px-lx,ddy=py-ly;
+      if(ddx*ddx+ddy*ddy<lSize*lSize)idx=PLEN-1;
+      else if(rr2<=pRad2)idx=0;
+      else if(rr2<=1.05&&rr2>.95)idx=1;
+      else if(rr2<=1){
+        const tx=rx*cr-ry*sr,ty=rx*sr+ry*cr;
+        const tu=Math.floor((tx+1)*.5*IT),tv=Math.floor((ty+1)*.5*IT);
+        if(tu>=0&&tu<IT&&tv>=0&&tv<IT){
+          const fib=irisData[tv*IT+tu];
+          idx=20+Math.floor(clamp(fib*1.3,0,1)*40);
+          if(rr2<pRad2+.05)idx=Math.min(idx+15,60);
         }
+      }else{
+        const shTop=smoothstep(curTop-.28,curTop,vy)*.6;
+        const shSide=.3*(vx*vx+vy*vy*.5);
+        const lum=clamp(1-shSide-shTop,.15,1);
+        if(Math.abs(vx)>.4&&hash(c*7.3+(isLeft?1.1:5.5),r*11.7+(isLeft?3.3:7.7))<.003)idx=35;
+        if(idx===-1)idx=60+Math.floor(lum*19);
+        if(rr2>1&&rr2<1.15){const bl=(1.15-rr2)/.15;if(bl>.4)idx=45+Math.floor(bl*14);}
       }
-      else {
-        const shadowTop = smoothstep(curTop - 0.28, curTop, vy) * 0.6;
-        const sideShadow = 0.3 * (vx*vx + vy*vy*0.5);
-        let lum = 1.0 - sideShadow - shadowTop;
-        lum = clamp(lum, 0.15, 1.0);
-        const absVx = Math.abs(vx);
-        if (absVx > 0.4) {
-          const veinHash = hash(c * 7.3 + (isLeft?1.1:5.5), r * 11.7 + (isLeft?3.3:7.7));
-          if (veinHash < 0.003) palIdx = 35;
-        }
-        if (palIdx === -1) {
-          const whiteStart = 60;
-          palIdx = whiteStart + Math.floor(lum * 19);
-        }
-        if (rr2 > 1.0 && rr2 < 1.15) {
-          const bleed = (1.15 - rr2) / 0.15;
-          const redIdx = 45 + Math.floor(bleed * 14);
-          if (bleed > 0.4) palIdx = redIdx;
-        }
-      }
-      if (palIdx !== -1) drawCell(c, r, palIdx);
+      if(idx!==-1)drawCell(c,r,idx);
     }
   }
 }
 
-function renderMouth() {
-  const mcx = mouth.cx;
-  const mcy = mouth.cy;
-  const mw = mouth.width;
-  
-  const xLeft = (mcx - mw) / cw;
-  const xRight = (mcx + mw) / cw;
-  const yCenter = mcy / ch;
-  
-  const brightness = 0.75;
-  const idx = Math.floor(brightness * 19) + 60;
-  
-  if (isPlaying) {
-    if (mouthIsOpen) {
-      if (mouthVolume < CLOSE_THRESHOLD) mouthIsOpen = false;
-    } else {
-      if (mouthVolume > OPEN_THRESHOLD) mouthIsOpen = true;
+/* ===== БРОВИ / НОС / РУМЯНЕЦ / КАПЛИ ===== */
+function renderBrows(){
+  if(!P.brows)return;
+  const amt=clamp((aheAmt-0.30)/0.70,0,1);if(amt<0.03)return;
+  eyes.forEach((eye,i)=>{
+    const inner=i===0?1:-1, bw=eye.radius*1.5;
+    const steps=Math.max(10,Math.round(bw*1.5/cw));
+    for(let s=0;s<=steps;s++){
+      const t=s/steps;
+      const off=lerp(-0.95,0.55,t)*bw*inner;
+      const lift=(Math.pow(t,1.35)*0.55+Math.sin(t*Math.PI)*0.12)*eye.radius*amt;
+      const c=Math.round((eye.cx+off)/cw),r=Math.round((eye.cy-eye.radius*1.05-lift)/ch);
+      drawCell(c,r,76);
+      if(t>0.45)drawCell(c,r+1,74);
+      if(t>0.75)drawCell(c,r-1,74);
     }
-    
-    if (mouthIsOpen) {
-      const rx = (xRight - xLeft) / 2;
-      const cxGrid = (xLeft + xRight) / 2;
-      const ry = Math.max(1.5, mouthVolume * 4.5);
-      
-      for (let c = Math.floor(xLeft); c <= Math.ceil(xRight); c++) {
-        if (c < 0 || c >= cols) continue;
-        const dx = (c - cxGrid) / rx;
-        if (Math.abs(dx) > 1) continue;
-        const dy = Math.sqrt(1 - dx*dx) * ry;
-        const yTop = Math.round(yCenter - dy);
-        const yBot = Math.round(yCenter + dy);
-        if (yTop >= 0 && yTop < rows) drawCell(c, yTop, idx);
-        if (yBot >= 0 && yBot < rows && yBot !== yTop) drawCell(c, yBot, idx);
-      }
-      const leftC = Math.round(xLeft);
-      const rightC = Math.round(xRight);
-      if (leftC >= 0 && leftC < cols) {
-        for (let r = Math.round(yCenter - ry); r <= Math.round(yCenter + ry); r++) {
-          if (r >= 0 && r < rows) drawCell(leftC, r, idx);
-        }
-      }
-      if (rightC >= 0 && rightC < cols && rightC !== leftC) {
-        for (let r = Math.round(yCenter - ry); r <= Math.round(yCenter + ry); r++) {
-          if (r >= 0 && r < rows) drawCell(rightC, r, idx);
-        }
-      }
-    } else {
-      const lineY = Math.round(yCenter);
-      for (let c = Math.round(xLeft); c <= Math.round(xRight); c++) {
-        if (c >= 0 && c < cols && lineY >= 0 && lineY < rows) {
-          drawCell(c, lineY, idx);
-        }
-      }
+    for(let s=Math.floor(steps*0.40);s<=steps*0.92;s++){
+      const t=s/steps;
+      const off=lerp(-0.95,0.55,t)*bw*inner*0.86;
+      const lift=(Math.pow(t,1.35)*0.55+Math.sin(t*Math.PI)*0.12)*eye.radius*amt;
+      drawCell(Math.round((eye.cx+off)/cw),Math.round((eye.cy-eye.radius*0.80-lift)/ch),66);
     }
+  });
+}
+function renderNose(){
+  const amt=clamp((aheAmt-0.4)/0.6,0,1);if(amt<0.05)return;
+  const r=eyes[0].radius,cx=W/2;
+  const y0=eyes[0].cy+r*0.05,y1=eyes[0].cy+r*0.62;
+  const steps=Math.max(3,Math.round((y1-y0)/ch));
+  for(let s=0;s<=steps;s++){
+    const t=s/steps;
+    drawCell(Math.round((cx+Math.sin(t*Math.PI*0.9)*r*0.10)/cw),Math.round(lerp(y0,y1,t)/ch),70);
+  }
+}
+function renderBlush(){
+  const amt=aheAmt*P.blush;if(amt<.05)return;
+  const r=eyes[0].radius,cy=eyes[0].cy;
+  const y0=Math.floor((cy+r*0.45)/ch),y1=Math.ceil((cy+r*1.30)/ch);
+  const x0=Math.floor((eyes[0].cx-r*1.15)/cw),x1=Math.ceil((eyes[1].cx+r*1.15)/cw);
+  const idx=20+Math.floor(clamp(amt,0,1)*7);
+  for(let rr=y0;rr<=y1;rr++){
+    const fade=1-Math.abs((rr-y0)/(y1-y0)-0.45)*1.4;
+    for(let cc=x0;cc<=x1;cc++){
+      const edgeFade=1-Math.pow(Math.abs((cc-x0)/(x1-x0)-0.5)*2,2);
+      if((cc+rr*2)%5===0&&fade*edgeFade>0.15)drawCell(cc,rr,idx);
+      else if(hash(cc*1.7,rr*2.9)>0.93&&edgeFade<0.55)drawCell(cc,rr,Math.max(20,idx-3));
+    }
+  }
+}
+function drawDrop(cx,cy){
+  const c=Math.round(cx/cw),r=Math.round(cy/ch);
+  drawCell(c+1,r-3,70);drawCell(c,r-2,74);
+  drawCell(c-1,r-1,74);drawCell(c+1,r-1,74);
+  drawCell(c-1,r,74);drawCell(c+1,r,74);drawCell(c,r+1,74);
+}
+function renderSweat(){
+  if(!P.sweat||aheAmt<.5)return;
+  const r=eyes[0].radius;
+  const drops=[
+    {x:eyes[0].cx-r*1.05,y:eyes[0].cy+r*0.85,ph:0},
+    {x:eyes[1].cx+r*1.05,y:eyes[0].cy+r*0.55,ph:2.1},
+    {x:eyes[1].cx+r*0.75,y:eyes[0].cy+r*1.35,ph:4.2},
+    {x:eyes[0].cx-r*0.55,y:eyes[0].cy+r*1.45,ph:1.3}
+  ];
+  for(const d of drops){
+    const slide=((time*.5+d.ph)%3.4)/3.4;
+    drawDrop(d.x,d.y+slide*r*.30);
+  }
+}
+
+/* ===== РОТ: варианты ===== */
+function renderMouthW(){
+  const xL=(mouth.cx-mouth.width)/cw,xR=(mouth.cx+mouth.width)/cw;
+  const baseY=mouth.cy/ch+Math.sin(time*1.8)*.02;
+  const amp=IS_MOBILE()?3:3.5;
+  const pts=[
+    {x:xL,y:baseY-amp*.4},
+    {x:xL+(xR-xL)*.22,y:baseY+amp},
+    {x:xL+(xR-xL)*.44,y:baseY-amp*.7},
+    {x:xL+(xR-xL)*.56,y:baseY-amp*.7},
+    {x:xL+(xR-xL)*.78,y:baseY+amp*1.5},
+    {x:xR,y:baseY-amp*.3}
+  ];
+  const idx=74;
+  for(let i=0;i<pts.length-1;i++){
+    const a=pts[i],b=pts[i+1];
+    const steps=Math.max(12,Math.floor(Math.abs(b.x-a.x)*5));
+    for(let s=0;s<=steps;s++){
+      const t=s/steps;
+      drawLineCell(Math.round(a.x+(b.x-a.x)*t),Math.round(a.y+(b.y-a.y)*t),idx);
+    }
+  }
+}
+function renderMouthAhe(grow){
+  if(grow===undefined)grow=clamp((aheAmt-.5)*2,0,1);
+  if(grow<=0.02)return;
+  const cxg=mouth.cx/cw,cyg=mouth.cy/ch;
+  const halfW=(mouth.width*0.62)/cw;
+  const openBoost=isPlaying?1+mouthVolume*1.2:1;
+  const topY=cyg-2.6*grow*openBoost,botY=cyg+2.0*grow;
+  for(let c=Math.floor(cxg-halfW);c<=Math.ceil(cxg+halfW);c++){
+    const x=(c-cxg)/halfW;if(Math.abs(x)>1)continue;
+    const peak=Math.exp(-Math.pow((x-.45)/.22,2))+Math.exp(-Math.pow((x+.45)/.22,2));
+    const yT=topY+1.0*x*x-.55*peak, yB=botY-1.2*x*x;
+    drawCell(c,Math.round(yT),75);drawCell(c,Math.round(yB),75);
+    for(let r=Math.round(yT)+1;r<Math.round(yB);r++)drawCell(c,r,2+Math.floor(hash(c*0.9,r*1.3)*3));
+  }
+  const cL=Math.round(cxg-halfW),cR=Math.round(cxg+halfW);
+  for(let r=Math.round(topY);r<=Math.round(botY);r++){drawCell(cL,r,75);drawCell(cR,r,75);}
+  for(let k=1;k<=3;k++){drawCell(cL-k,Math.round(botY)-2+k,75);drawCell(cR+k,Math.round(botY)-2+k,75);}
+  const tw=halfW*0.62;
+  let lenPx=tw*cw*2*(1.35+0.8*P.tong)*grow;
+  lenPx=Math.min(lenPx,Math.max(30,H-112-mouth.cy));
+  const L=Math.max(3,lenPx/ch),rootY=botY-1.5;
+  const bend=tw*1.2,wob=Math.sin(time*1.6)*0.10*tw;
+  const p0=cxg+tw*0.15,p1=cxg-bend*0.15,p2=cxg-bend*1.15,p3=cxg-bend*0.95;
+  const spineX=t=>{const u=1-t;return u*u*u*p0+3*u*u*t*p1+3*u*t*t*p2+t*t*t*p3+wob*t*t;};
+  const widthAt=t=>{
+    const base=1-0.10*t;
+    const tip=t<0.7?1:Math.sqrt(clamp(1-Math.pow((t-0.7)/0.3,2),0,1));
+    return Math.max(0,tw*base*tip);
+  };
+  {const w0=widthAt(0);
+   for(let c=Math.round(spineX(0)-w0);c<=Math.round(spineX(0)+w0);c++)drawCell(c,Math.round(rootY),72);}
+  let tipX=cxg,tipY=Math.round(rootY+L);
+  for(let s=0;s<=L;s++){
+    const t=s/L,w=widthAt(t),xc=spineX(t),y=Math.round(rootY+s);
+    tipX=xc;tipY=y;
+    const c0=Math.round(xc-w),c1=Math.round(xc+w);
+    for(let c=c0;c<=c1;c++){
+      const edge=(c===c0||c===c1);
+      const groove=Math.abs(c-(xc-w*0.30*(1-t*0.3)))<0.6;
+      let idx=edge?72:groove?22:32+Math.floor(hash(c*0.7,y*0.9)*8);
+      if(!edge&&!groove&&t>0.30&&t<0.62&&c>xc+w*0.15&&c<xc+w*0.72&&hash(c*1.3,y*2.1)>0.25)idx=68;
+      drawCell(c,y,idx);
+    }
+  }
+  drawCell(Math.round(tipX),tipY+1,72);
+  drawCell(Math.round(tipX-0.4),tipY+2,70);
+  drawCell(Math.round(tipX+0.6),tipY+1,70);
+  if(P.drool>.02){
+    const dl=P.drool*7*grow,drip=(time*2.5)%4,sideT=0.45;
+    const strands=[
+      {x:tipX-0.5,y0:tipY+2,len:dl*0.8+drip},
+      {x:tipX+1.2,y0:tipY+1,len:dl*0.6+drip*0.5},
+      {x:spineX(sideT)+widthAt(sideT)+0.8,y0:Math.round(rootY+L*sideT),len:dl*1.1+drip*0.6},
+      {x:cxg+halfW-0.5,y0:botY-1,len:dl*0.5}
+    ];
+    for(const st of strands){
+      for(let s=0;s<st.len;s++){
+        const w2=Math.sin(time*3+s*0.7)*0.4;
+        drawCell(Math.round(st.x+w2),Math.round(st.y0+s),s%3===0?78:70);
+      }
+      const ey=Math.round(st.y0+st.len);
+      drawCell(Math.round(st.x),ey,78);drawCell(Math.round(st.x),ey+1,74);
+    }
+  }
+}
+function renderMouthIdle(){
+  const xL=(mouth.cx-mouth.width)/cw,xR=(mouth.cx+mouth.width)/cw;
+  const baseY=mouth.cy/ch+Math.sin(time*1.8)*.02;
+  const idx=74, halfW=(xR-xL)/2, cxg=(xL+xR)/2;
+  if(P.mouth==='w'){renderMouthW();return;}
+  if(P.mouth==='ahe'){renderMouthAhe(1);return;}
+  if(P.mouth==='line'){
+    for(let c=Math.round(xL);c<=Math.round(xR);c++)drawLineCell(c,Math.round(baseY),idx);
     return;
   }
-  
-  // ПОКОЙ: W с зубиком
-  const breathe = Math.sin(time * 1.8) * 0.02;
-  const baseY = yCenter + breathe;
-  const amp = IS_MOBILE ? 3.0 : 3.5;
-  
-  const points = [
-    { x: xLeft, y: baseY - amp*0.4 },
-    { x: xLeft + (xRight-xLeft)*0.22, y: baseY + amp*1.0 },
-    { x: xLeft + (xRight-xLeft)*0.44, y: baseY - amp*0.7 },
-    { x: xLeft + (xRight-xLeft)*0.56, y: baseY - amp*0.7 },
-    { x: xLeft + (xRight-xLeft)*0.78, y: baseY + amp*1.5 },
-    { x: xRight, y: baseY - amp*0.3 }
-  ];
-  
-  for (let i = 0; i < points.length - 1; i++) {
-    const p1 = points[i];
-    const p2 = points[i+1];
-    const steps = Math.max(12, Math.floor(Math.abs(p2.x - p1.x) * 5));
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      const x = p1.x + (p2.x - p1.x) * t;
-      const y = p1.y + (p2.y - p1.y) * t;
-      const cx = Math.round(x);
-      const cy = Math.round(y);
-      if (cx >= 0 && cx < cols && cy >= 0 && cy < rows) {
-        drawCell(cx, cy, idx);
-      }
+  if(P.mouth==='o'){
+    const rx=halfW*0.45,ry=2.4;
+    for(let c=Math.floor(cxg-rx);c<=Math.ceil(cxg+rx);c++){
+      const dx=(c-cxg)/rx;if(Math.abs(dx)>1)continue;
+      const dy=Math.sqrt(1-dx*dx)*ry;
+      drawCell(c,Math.round(baseY-dy),idx);drawCell(c,Math.round(baseY+dy),idx);
+    }
+    const lc=Math.round(cxg-rx),rc=Math.round(cxg+rx);
+    for(let r=Math.round(baseY-ry);r<=Math.round(baseY+ry);r++){drawCell(lc,r,idx);drawCell(rc,r,idx);}
+    return;
+  }
+  const amp=IS_MOBILE()?2.2:2.6;
+  const steps=Math.max(24,Math.round((xR-xL)*3));
+  for(let s=0;s<=steps;s++){
+    const x=-1+2*s/steps;
+    let y;
+    if(P.mouth==='smile') y=baseY+amp*(1-x*x);
+    else y=baseY-amp*0.75*Math.cos(x*Math.PI*2);   // cat :3
+    drawLineCell(Math.round(cxg+x*halfW),Math.round(y),idx);
+  }
+}
+let mouthIsOpen=false;
+function renderMouthTalk(){
+  const xL=(mouth.cx-mouth.width)/cw,xR=(mouth.cx+mouth.width)/cw;
+  const yC=mouth.cy/ch,idx=74;
+  if(mouthIsOpen){if(mouthVolume<.12)mouthIsOpen=false;}
+  else if(mouthVolume>.25)mouthIsOpen=true;
+  if(mouthIsOpen){
+    const rx=(xR-xL)/2,cxg=(xL+xR)/2,ry=Math.max(1.5,mouthVolume*4.5);
+    for(let c=Math.floor(xL);c<=Math.ceil(xR);c++){
+      const dx=(c-cxg)/rx;if(Math.abs(dx)>1)continue;
+      const dy=Math.sqrt(1-dx*dx)*ry;
+      drawCell(c,Math.round(yC-dy),idx);drawCell(c,Math.round(yC+dy),idx);
+    }
+    const lc=Math.round(xL),rc=Math.round(xR);
+    for(let r=Math.round(yC-ry);r<=Math.round(yC+ry);r++){drawCell(lc,r,idx);drawCell(rc,r,idx);}
+  }else{
+    const ly=Math.round(yC);
+    for(let c=Math.round(xL);c<=Math.round(xR);c++)drawLineCell(c,ly,idx);
+  }
+}
+function renderMouth(){
+  if(aheAmt>.5){renderMouthAhe();return;}
+  if(isPlaying){ if(P.mouth==='ahe')renderMouthAhe(1); else renderMouthTalk(); return; }
+  renderMouthIdle();
+}
+
+/* ===== АУДИО: голос Олежи ===== */
+let audioCtx=null,mediaRecorder=null,audioChunks=[],isRecording=false,isPlaying=false;
+let currentSource=null,recAnalyser=null,playAnalyser=null,masterGain=null;
+let mouthVolume=0,audioStream=null,micNode=null,heardVoice=false,lastVoiceTime=0;
+const VOICE_THRESHOLD=.06,GATE_TH=.02,GATE_ATT=.25;
+
+function initAudio(){
+  if(audioCtx)return;
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  recAnalyser=audioCtx.createAnalyser();recAnalyser.fftSize=256;recAnalyser.smoothingTimeConstant=.6;
+  playAnalyser=audioCtx.createAnalyser();playAnalyser.fftSize=256;playAnalyser.smoothingTimeConstant=.6;
+  masterGain=audioCtx.createGain();masterGain.gain.value=P.muted?0:1;
+  playAnalyser.connect(masterGain);masterGain.connect(audioCtx.destination);
+}
+const micBtn=document.getElementById('micBtn');
+function setBtn(s){micBtn.className='round';
+  if(s==='rec'){micBtn.classList.add('rec');micBtn.textContent='⏹';}
+  else if(s==='play'){micBtn.classList.add('play');micBtn.textContent='🔊';}
+  else micBtn.textContent='🎤';}
+async function startRecording(){
+  if(isPlaying||isRecording)return;
+  try{
+    initAudio();if(audioCtx.state==='suspended')await audioCtx.resume();
+    audioStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true,channelCount:1}});
+    micNode=audioCtx.createMediaStreamSource(audioStream);micNode.connect(recAnalyser);
+    mediaRecorder=new MediaRecorder(audioStream);audioChunks=[];
+    mediaRecorder.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data);};
+    mediaRecorder.onstop=async()=>{
+      if(audioStream)audioStream.getTracks().forEach(t=>t.stop());
+      if(micNode){try{micNode.disconnect();}catch(e){}micNode=null;}
+      try{
+        const blob=new Blob(audioChunks,{type:mediaRecorder.mimeType||'audio/webm'});
+        if(blob.size<800){setBtn('idle');return;}
+        const buf=await audioCtx.decodeAudioData(await blob.arrayBuffer());
+        noiseGate(buf);playBuffer(buf);
+      }catch(e){setBtn('idle');}
+    };
+    mediaRecorder.start();isRecording=true;heardVoice=false;lastVoiceTime=performance.now();setBtn('rec');
+  }catch(e){setBtn('idle');}
+}
+function stopRecording(){if(mediaRecorder&&isRecording&&mediaRecorder.state!=='inactive')mediaRecorder.stop();isRecording=false;}
+function stopPlayback(){if(currentSource){try{currentSource.stop();}catch(e){}currentSource=null;}
+  isPlaying=false;mouthVolume=0;mouthIsOpen=false;setBtn('idle');}
+function noiseGate(buf){
+  const win=1024;
+  for(let chn=0;chn<buf.numberOfChannels;chn++){
+    const d=buf.getChannelData(chn);let prev=1;
+    for(let i=0;i<d.length;i+=win){
+      const end=Math.min(i+win,d.length);let s=0;
+      for(let j=i;j<end;j++)s+=d[j]*d[j];
+      const rms=Math.sqrt(s/(end-i)),tg=rms<GATE_TH?GATE_ATT:1;
+      for(let j=i;j<end;j++){const t=(j-i)/(end-i);d[j]*=prev+(tg-prev)*t;}
+      prev=tg;
     }
   }
 }
-
-function render() {
-  time += 0.016;
-  
-  if (isPlaying || isRecording) {
-    mouthVolume = getAudioVolume();
-  } else {
-    mouthVolume *= 0.85;
-  }
-  
-  // АВТОСТОП ПО ТИШИНЕ (только после того как услышали голос)
-  if (isRecording) {
-    const now = performance.now();
-    if (mouthVolume > VOICE_THRESHOLD) {
-      heardVoice = true;
-      lastVoiceTime = now;
-    } else if (heardVoice && now - lastVoiceTime >= SILENCE_TIMEOUT) {
-      stopRecording(); // микрофон выкл -> сразу воспроизведение
-    }
-  }
-  
-  ctx.fillStyle = '#050202';
-  ctx.fillRect(0, 0, W, H);
-  for(let i=0; i<batches.length; i++) batches[i].length = 0;
-  
-  updatePhysics();
-  
-  renderEye(eyes[0], true);
-  renderEye(eyes[1], false);
-  renderMouth();
-  
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (let i = 0; i < PLEN; i++) {
-    const batch = batches[i];
-    if (batch.length === 0) continue;
-    const p = PALETTE[i];
-    ctx.fillStyle = `rgba(${p.r},${p.g},${p.b},${p.a})`;
-    for (let j = 0; j < batch.length; j++) {
-      ctx.fillText(p.c, batch[j].x, batch[j].y);
-    }
-  }
-  
-  requestAnimationFrame(render);
+function playBuffer(buf){
+  if(isPlaying)return;isPlaying=true;mouthIsOpen=false;
+  currentSource=audioCtx.createBufferSource();currentSource.buffer=buf;
+  currentSource.playbackRate.value=P.voice;currentSource.connect(playAnalyser);
+  currentSource.onended=()=>{isPlaying=false;mouthVolume=0;mouthIsOpen=false;setBtn('idle');};
+  currentSource.start();setBtn('play');
+}
+function getVol(){
+  const an=isPlaying?playAnalyser:(isRecording?recAnalyser:null);if(!an)return 0;
+  const d=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(d);
+  let s=0;for(let i=0;i<d.length;i++)s+=d[i];return s/d.length/255;
 }
 
-function updatePhysics() {
-  blinkTimer -= 0.016;
-  if (blinkTimer <= 0) {
-    globalBlink = 1;
-    blinkTimer = 2.5 + Math.random() * 4;
-  }
-  if (globalBlink > 0) globalBlink -= 0.18;
-  if (globalBlink < 0) globalBlink = 0;
-  
-  const globalDx = mx - W/2;
-  const globalDy = my - H/2;
-  const globalDist = Math.sqrt(globalDx*globalDx + globalDy*globalDy) / (W * 0.3);
-  let sharedTargetPupil = clamp(1.35 - globalDist * 0.9, 0.45, 1.8);
-  
-  if (isPlaying || isRecording) {
-    sharedTargetPupil = clamp(sharedTargetPupil + mouthVolume * 0.5, 0.45, 1.9);
-  }
-  
-  eyes.forEach((eye) => {
-    const localDx = mx - eye.cx;
-    const localDy = my - eye.cy;
-    const normDx = localDx / eye.radius;
-    const normDy = localDy / eye.radius;
-    const targetYaw = clamp(normDx * 0.36, -0.95, 0.95);
-    const targetPitch = clamp(normDy * 0.36, -0.95, 0.95); 
-    eye.yaw += (targetYaw - eye.yaw) * 0.14;
-    eye.pitch += (targetPitch - eye.pitch) * 0.14;
-    eye.pupilSize += (sharedTargetPupil - eye.pupilSize) * 0.12;
+/* ===== ФИЗИКА ===== */
+function updatePhysics(dt){
+  blinkTimer-=dt;
+  if(blinkTimer<=0){globalBlink=1;blinkTimer=lerp(6,1.2,P.blink)+Math.random()*lerp(4,1,P.blink);}
+  if(globalBlink>0)globalBlink-=.18;if(globalBlink<0)globalBlink=0;
+  aheAmt+=((aheOn?1:0)-aheAmt)*.08;
+
+  const globalDx=mx-W/2,globalDy=my-H/2;
+  const globalDist=Math.sqrt(globalDx*globalDx+globalDy*globalDy)/(W*0.3);
+  let sharedTargetPupil=clamp(1.35-globalDist*0.9,0.45,1.8);
+  if(isPlaying||isRecording)sharedTargetPupil=clamp(sharedTargetPupil+mouthVolume*0.5,0.45,1.9);
+
+  eyes.forEach((eye,i)=>{
+    const ndx=(mx-eye.cx)/eye.radius,ndy=(my-eye.cy)/eye.radius;
+    let tYaw=clamp(ndx*P.track,-.95,.95),tPitch=clamp(ndy*P.track,-.95,.95);
+    if(aheAmt>.01){
+      const inward=i===0?AHE_YAW:-AHE_YAW;
+      const tremor=Math.sin(time*13+i)*.02;
+      tYaw=lerp(tYaw,inward,aheAmt);
+      tPitch=lerp(tPitch,AHE_PITCH+tremor,aheAmt);
+    }
+    eye.yaw+=(tYaw-eye.yaw)*.14;
+    eye.pitch+=(tPitch-eye.pitch)*.14;
+    eye.pupilSize+=(sharedTargetPupil-eye.pupilSize)*.12;
   });
 }
 
-// === УПРАВЛЕНИЕ ===
-micBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (isPlaying) { stopPlayback(); return; }
-  if (isRecording) { stopRecording(); return; }
-  startRecording();
+/* ===== ЦИКЛ ===== */
+let lastT=performance.now();
+function render(now){
+  const dt=Math.min(.05,(now-lastT)/1000);lastT=now;time+=dt;
+  perfSample(dt);
+  mouthVolume=(isPlaying||isRecording)?getVol():mouthVolume*.85;
+  if(isRecording){
+    const n=performance.now();
+    if(mouthVolume>VOICE_THRESHOLD){heardVoice=true;lastVoiceTime=n;}
+    else if(heardVoice&&n-lastVoiceTime>=P.silence*1000)stopRecording();
+  }
+  ctx.fillStyle='#050202';ctx.fillRect(0,0,W,H);
+  for(let i=0;i<batches.length;i++)batches[i].length=0;
+  updatePhysics(dt);
+  renderBlush();renderBrows();renderNose();
+  renderEye(eyes[0],true);renderEye(eyes[1],false);
+  renderSweat();renderMouth();
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let i=0;i<PLEN;i++){
+    const b=batches[i];if(!b.length)continue;
+    const p=PALETTE[i];
+    ctx.fillStyle='rgb('+p.r+','+p.g+','+p.b+')';
+    for(let j=0;j<b.length;j++)ctx.fillText(p.c,b[j].x,b[j].y);
+  }
+  requestAnimationFrame(render);
+}
+
+/* ===== UI: панель ===== */
+const panel=document.getElementById('panel'),gearBtn=document.getElementById('gearBtn');
+function setPanel(open){
+  panel.classList.toggle('open',open);
+  gearBtn.classList.toggle('open',open);
+  gearBtn.setAttribute('aria-expanded',open);
+  gearBtn.textContent=open?'✕':'⚙';
+}
+gearBtn.addEventListener('click',e=>{e.stopPropagation();setPanel(!panel.classList.contains('open'));});
+document.getElementById('closeBtn').addEventListener('click',()=>setPanel(false));
+
+const SL=[
+  ['cTilt','vTilt','tilt',v=>v.toFixed(0)+'°',null],
+  ['cPup','vPup','pup',v=>v.toFixed(2),null],
+  ['cTrack','vTrack','track',v=>v.toFixed(2),null],
+  ['cSize','vSize','size',v=>v.toFixed(2),resize],
+  ['cGap','vGap','gap',v=>v.toFixed(2),resize],
+  ['cBlink','vBlink','blink',v=>v.toFixed(2),null],
+  ['cTong','vTong','tong',v=>v.toFixed(2),null],
+  ['cDrool','vDrool','drool',v=>v.toFixed(2),null],
+  ['cRed','vRed','red',v=>v.toFixed(2),buildPalette],
+  ['cBlush','vBlush','blush',v=>v.toFixed(2),null],
+  ['cDen','vDen','den',v=>v.toFixed(0),()=>{P.autoDen=false;document.getElementById('cAuto').checked=false;resize();}],
+  ['cVoice','vVoice','voice',v=>'×'+v.toFixed(2),null],
+  ['cSil','vSil','silence',v=>v.toFixed(1),null]
+];
+function syncUI(){
+  for(const [id,vid,key,fmt] of SL){
+    const el=document.getElementById(id);el.value=P[key];
+    document.getElementById(vid).textContent=fmt(P[key]);
+  }
+  document.getElementById('cBrows').checked=P.brows;
+  document.getElementById('cSweat').checked=P.sweat;
+  document.getElementById('cAuto').checked=P.autoDen;
+  document.getElementById('cSound').checked=!P.muted;
+  document.querySelectorAll('#mouthSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===P.mouth));
+  gearBtn.classList.toggle('muted',P.muted);
+}
+for(const [id,vid,key,fmt,fn] of SL){
+  document.getElementById(id).addEventListener('input',e=>{
+    P[key]=+e.target.value;
+    document.getElementById(vid).textContent=fmt(P[key]);
+    if(fn)fn();
+  });
+}
+document.getElementById('cBrows').addEventListener('change',e=>P.brows=e.target.checked);
+document.getElementById('cSweat').addEventListener('change',e=>P.sweat=e.target.checked);
+document.getElementById('cAuto').addEventListener('change',e=>{P.autoDen=e.target.checked;if(P.autoDen)applyTier(guessTier());});
+document.getElementById('cSound').addEventListener('change',e=>{
+  P.muted=!e.target.checked;
+  if(masterGain)masterGain.gain.value=P.muted?0:1;
+  gearBtn.classList.toggle('muted',P.muted);
+});
+document.querySelectorAll('#mouthSeg button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    P.mouth=b.dataset.m;
+    document.querySelectorAll('#mouthSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  });
+});
+document.getElementById('bReset').addEventListener('click',()=>{
+  Object.assign(P,DEF);
+  if(masterGain)masterGain.gain.value=P.muted?0:1;
+  buildPalette();applyTier(guessTier());syncUI();
+});
+document.getElementById('bRand').addEventListener('click',()=>{
+  P.tilt=Math.round((Math.random()*2-1)*20);
+  P.pup=0.7+Math.random()*1.2;
+  P.track=0.15+Math.random()*0.5;
+  P.size=0.75+Math.random()*0.45;
+  P.gap=2.3+Math.random()*1.1;
+  P.red=0.4+Math.random()*0.6;
+  P.blush=Math.random()*1.5;
+  P.drool=Math.random()*1.5;
+  P.tong=0.5+Math.random()*1.1;
+  P.sweat=Math.random()>0.3;
+  const ms=['w','smile','cat','line','o','ahe'];
+  P.mouth=ms[Math.floor(Math.random()*ms.length)];
+  buildPalette();resize();syncUI();
+});
+document.getElementById('bPng').addEventListener('click',()=>{
+  const a=document.createElement('a');a.download='olezha-face.png';a.href=cv.toDataURL('image/png');a.click();
 });
 
-window.addEventListener('resize', () => { resize(); });
-window.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
-window.addEventListener('touchmove', e => {
-  mx = e.touches[0].clientX; my = e.touches[0].clientY;
-}, {passive: true});
+/* ===== UI: кнопки лица ===== */
+const aheBtn=document.getElementById('aheBtn');
+aheBtn.addEventListener('click',e=>{
+  e.stopPropagation();
+  aheOn=!aheOn;
+  aheBtn.classList.toggle('on',aheOn);
+  aheBtn.setAttribute('aria-pressed',aheOn);
+});
+micBtn.addEventListener('click',e=>{
+  e.stopPropagation();
+  if(isPlaying){stopPlayback();return;}
+  if(isRecording){stopRecording();return;}
+  startRecording();
+});
+window.addEventListener('resize',resize);
+window.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+window.addEventListener('touchstart',e=>{mx=e.touches[0].clientX;my=e.touches[0].clientY;},{passive:true});
+window.addEventListener('touchmove',e=>{mx=e.touches[0].clientX;my=e.touches[0].clientY;},{passive:true});
 
-generateIrisTexture();
-resize();
+/* ===== СТАРТ ===== */
+generateIrisTexture();buildPalette();
+applyTier(guessTier());syncUI();
+mx=W/2;my=H/2;
 requestAnimationFrame(render);
-
 })();
 </script>
 </body>
-</html>
+  </html>
