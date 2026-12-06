@@ -4,30 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#050202">
-<title>Crimson Face | Auto Talking Tom</title>
+<title>Crimson Face | Talking Tom</title>
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #050202; overflow: hidden; user-select: none; }
   #cv { position: absolute; top: 0; left: 0; display: block; image-rendering: pixelated; }
-  #hint {
-    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
-    font-family: 'Consolas', monospace; font-size: 13px;
-    color: #c8102e; text-shadow: 0 0 8px rgba(200,16,46,0.6);
-    pointer-events: none; z-index: 10; text-align: center;
-    opacity: 0.85; transition: opacity 0.3s;
+  
+  /* КНОПКА МИКРОФОНА */
+  #micBtn {
+    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+    width: 66px; height: 66px; border-radius: 50%;
+    background: #160406; border: 2px solid #c8102e; color: #ff2a3c;
+    font-size: 28px; line-height: 1; z-index: 20; cursor: pointer;
+    box-shadow: 0 0 14px rgba(200,16,46,.35);
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    transition: background .2s;
+    padding: 0;
   }
-  #hint.hidden { opacity: 0; }
+  #micBtn.rec { background: #7a0d18; border-color: #ff2a3c; animation: pulse 1s infinite; }
+  #micBtn.play { background: #2a2a2a; border-color: #9a8a84; }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 8px rgba(255,42,60,.4); }
+    50% { box-shadow: 0 0 24px rgba(255,42,60,.95); }
+  }
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="hint">🎤 НАЖМИ И ГОВОРИ<br><small>замолчи на 2.5 сек — повторит сам</small></div>
+<button id="micBtn">🎤</button>
 
 <script>
 /**
- * CRIMSON FACE ENGINE v47.0 (AUTO TALKING TOM)
- * - Автозапуск через 2.5 сек тишины
- * - Pitch ×3.2 (очень высоко), Tempo ×0.75 (медленнее)
- * - Рот: W в покое, 0/_ при речи
+ * CRIMSON FACE ENGINE v48.0 (TALKING TOM BUTTON)
+ * - Отдельная кнопка микрофона (вкл/выкл)
+ * - Автостоп по тишине 2.5с -> воспроизведение
+ * - Голос как у Talking Tom: playbackRate 1.4 (выше + чуть быстрее)
+ * - Шум не удаляется, а приглушается noise-gate
  */
 (function(){
 "use strict";
@@ -60,7 +71,7 @@ const PLEN = PALETTE.length;
 
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d', { alpha: false });
-const hintEl = document.getElementById('hint');
+const micBtn = document.getElementById('micBtn');
 
 let W, H, cols, rows, cw, ch, ASPECT;
 let time = 0;
@@ -86,17 +97,21 @@ let audioChunks = [];
 let isRecording = false;
 let isPlaying = false;
 let currentSource = null;
-let analyser = null;
+let recAnalyser = null;   // для громкости записи
+let playAnalyser = null;  // для громкости воспроизведения
 let mouthVolume = 0;
 let audioStream = null;
-let silenceTimer = 0;
+let micSourceNode = null;
+
+let heardVoice = false;
 let lastVoiceTime = 0;
 
-// НАСТРОЙКИ
-const PITCH_FACTOR = 3.2;    // ×3.2 — ОЧЕНЬ ВЫСОКО (было 2.5)
-const TEMPO_FACTOR = 0.75;   // ×0.75 — МЕДЛЕННЕЕ (было 0.9)
-const SILENCE_TIMEOUT = 2500; // 2.5 сек тишины до автозапуска
-const VOICE_THRESHOLD = 0.06; // порог "говорит"
+// НАСТРОЙКИ TOM
+const TOM_RATE = 1.4;          // выше питч + чуть быстрее (классика Тома)
+const SILENCE_TIMEOUT = 2500;  // 2.5 сек тишины -> автостоп
+const VOICE_THRESHOLD = 0.06;  // порог "говорит"
+const GATE_THRESHOLD = 0.02;   // ниже этого RMS = шум
+const GATE_ATTENUATION = 0.25; // шум тише в 4 раза
 
 let mouthIsOpen = false;
 const OPEN_THRESHOLD = 0.25;
@@ -105,162 +120,99 @@ const CLOSE_THRESHOLD = 0.12;
 function initAudio() {
   if (audioCtx) return;
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  analyser = audioCtx.createAnalyser();
-  analyser.fftSize = 256;
-  analyser.smoothingTimeConstant = 0.65;
+  recAnalyser = audioCtx.createAnalyser();
+  recAnalyser.fftSize = 256;
+  recAnalyser.smoothingTimeConstant = 0.6;
+  playAnalyser = audioCtx.createAnalyser();
+  playAnalyser.fftSize = 256;
+  playAnalyser.smoothingTimeConstant = 0.6;
+  playAnalyser.connect(audioCtx.destination);
+}
+
+function setBtn(state) {
+  micBtn.className = '';
+  if (state === 'rec') { micBtn.classList.add('rec'); micBtn.textContent = '⏹'; }
+  else if (state === 'play') { micBtn.classList.add('play'); micBtn.textContent = '🔊'; }
+  else { micBtn.textContent = '🎤'; }
 }
 
 async function startRecording() {
-  if (isPlaying) return;
+  if (isPlaying || isRecording) return;
   try {
     initAudio();
     if (audioCtx.state === 'suspended') await audioCtx.resume();
     
+    // Без шумодава — шум просто приглушим позже
     audioStream = await navigator.mediaDevices.getUserMedia({
-      audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true, channelCount: 1 }
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 }
     });
     
-    const source = audioCtx.createMediaStreamSource(audioStream);
-    const highpass = audioCtx.createBiquadFilter();
-    highpass.type = 'highpass'; highpass.frequency.value = 250; highpass.Q.value = 0.7;
-    const lowpass = audioCtx.createBiquadFilter();
-    lowpass.type = 'lowpass'; lowpass.frequency.value = 3800; lowpass.Q.value = 0.7;
+    micSourceNode = audioCtx.createMediaStreamSource(audioStream);
+    micSourceNode.connect(recAnalyser); // только анализ, НЕ в динамики
     
-    source.connect(highpass);
-    highpass.connect(lowpass);
-    lowpass.connect(analyser);
-    
-    const dest = audioCtx.createMediaStreamDestination();
-    lowpass.connect(dest);
-    
-    mediaRecorder = new MediaRecorder(dest.stream);
+    mediaRecorder = new MediaRecorder(audioStream);
     audioChunks = [];
-    
     mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
-    
     mediaRecorder.onstop = async () => {
       if (audioStream) audioStream.getTracks().forEach(t => t.stop());
+      if (micSourceNode) { try { micSourceNode.disconnect(); } catch(e){} micSourceNode = null; }
       try {
-        const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-        if (audioBlob.size < 1000) {
-          hintEl.innerHTML = '⚠️ Слишком коротко<br><small>поговори подольше</small>';
-          setTimeout(() => hintEl.classList.remove('hidden'), 1500);
-          return;
-        }
-        const arrayBuffer = await audioBlob.arrayBuffer();
-        const rawBuffer = await audioCtx.decodeAudioData(arrayBuffer);
-        const shifted = pitchShiftWSOLA(rawBuffer, PITCH_FACTOR, TEMPO_FACTOR);
-        playBuffer(shifted);
-      } catch(e) { console.error(e); }
+        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+        if (blob.size < 800) { setBtn('idle'); return; }
+        const buf = await audioCtx.decodeAudioData(await blob.arrayBuffer());
+        applyNoiseGate(buf);
+        playBuffer(buf);
+      } catch(e) { console.error(e); setBtn('idle'); }
     };
     
     mediaRecorder.start();
     isRecording = true;
-    silenceTimer = 0;
+    heardVoice = false;
     lastVoiceTime = performance.now();
-    hintEl.innerHTML = '🔴 ЗАПИСЬ...<br><small>замолчи — повторит сам</small>';
+    setBtn('rec');
   } catch(e) {
-    console.error('Микрофон недоступен:', e);
-    hintEl.innerHTML = '⚠️ МИКРОФОН: ' + (e.name || 'ошибка') + '<br><small>открой в Chrome по HTTPS</small>';
+    console.error('Микрофон:', e);
+    setBtn('idle');
   }
 }
 
 function stopRecording() {
-  if (mediaRecorder && isRecording) {
+  if (mediaRecorder && isRecording && mediaRecorder.state !== 'inactive') {
     mediaRecorder.stop();
-    isRecording = false;
-    hintEl.innerHTML = '⏳ ОБРАБОТКА...';
   }
+  isRecording = false;
 }
 
-function pitchShiftWSOLA(inputBuffer, pitchFactor, tempoFactor) {
-  const sr = inputBuffer.sampleRate;
-  const numCh = inputBuffer.numberOfChannels;
-  const inputLen = inputBuffer.length;
-  
-  const afterPitchLen = Math.floor(inputLen / pitchFactor);
-  let intermediate = audioCtx.createBuffer(numCh, afterPitchLen, sr);
-  
-  const frameSize = Math.floor(sr * 0.04);
-  const hopSize = Math.floor(frameSize / 4);
-  const newHop = Math.round(hopSize * pitchFactor);
-  
-  const win = new Float32Array(frameSize);
-  for (let i = 0; i < frameSize; i++) {
-    win[i] = 0.5 * (1 - Math.cos(2 * Math.PI * i / frameSize));
-  }
-  
-  for (let ch = 0; ch < numCh; ch++) {
-    const input = inputBuffer.getChannelData(ch);
-    const out = intermediate.getChannelData(ch);
-    const norm = new Float32Array(out.length);
-    
-    for (let i = 0, pos = 0; pos < out.length && i + frameSize <= input.length; i += hopSize, pos += newHop) {
-      for (let j = 0; j < frameSize; j++) {
-        if (pos + j < out.length) {
-          out[pos + j] += input[i + j] * win[j];
-          norm[pos + j] += win[j];
-        }
+function stopPlayback() {
+  if (currentSource) { try { currentSource.stop(); } catch(e){} currentSource = null; }
+  isPlaying = false;
+  mouthVolume = 0;
+  mouthIsOpen = false;
+  setBtn('idle');
+}
+
+// ПРИГЛУШЕНИЕ ШУМА (не удаление): тихие окна -> тише в 4 раза
+function applyNoiseGate(buffer) {
+  const win = 1024;
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const data = buffer.getChannelData(ch);
+    let prevGain = 1;
+    for (let i = 0; i < data.length; i += win) {
+      const end = Math.min(i + win, data.length);
+      let sum = 0;
+      for (let j = i; j < end; j++) sum += data[j] * data[j];
+      const rms = Math.sqrt(sum / (end - i));
+      const targetGain = rms < GATE_THRESHOLD ? GATE_ATTENUATION : 1.0;
+      // плавный переход чтобы не щёлкало
+      for (let j = i; j < end; j++) {
+        const t = (j - i) / (end - i);
+        const g = prevGain + (targetGain - prevGain) * t;
+        data[j] *= g;
       }
-    }
-    for (let i = 0; i < out.length; i++) {
-      if (norm[i] > 0.001) out[i] /= norm[i];
+      prevGain = targetGain;
     }
   }
-  
-  const stretchFactor = pitchFactor * tempoFactor;
-  const finalLen = Math.floor(intermediate.length * stretchFactor);
-  const finalBuffer = audioCtx.createBuffer(numCh, finalLen, sr);
-  
-  const wsolaFrame = Math.floor(sr * 0.05);
-  const wsolaHop = Math.floor(wsolaFrame / 4);
-  const newWsolaHop = Math.round(wsolaHop / stretchFactor);
-  const searchRange = Math.floor(wsolaFrame / 2);
-  
-  for (let ch = 0; ch < numCh; ch++) {
-    const input = intermediate.getChannelData(ch);
-    const out = finalBuffer.getChannelData(ch);
-    const norm = new Float32Array(out.length);
-    
-    let inputPos = 0;
-    let outputPos = 0;
-    
-    while (outputPos + wsolaFrame < out.length && inputPos + wsolaFrame * 2 < input.length) {
-      const w = new Float32Array(wsolaFrame);
-      for (let i = 0; i < wsolaFrame; i++) {
-        w[i] = 0.5 * (1 - Math.cos(2 * Math.PI * i / wsolaFrame));
-      }
-      
-      let bestOffset = inputPos + newWsolaHop;
-      let bestScore = -Infinity;
-      const searchStart = Math.max(0, inputPos + newWsolaHop - searchRange);
-      const searchEnd = Math.min(input.length - wsolaFrame, inputPos + newWsolaHop + searchRange);
-      
-      for (let cand = searchStart; cand <= searchEnd; cand++) {
-        let score = 0;
-        for (let j = 0; j < wsolaFrame; j += 4) {
-          score += input[inputPos + j] * input[cand + j];
-        }
-        if (score > bestScore) { bestScore = score; bestOffset = cand; }
-      }
-      
-      for (let j = 0; j < wsolaFrame; j++) {
-        if (outputPos + j < out.length) {
-          out[outputPos + j] += input[inputPos + j] * w[j];
-          norm[outputPos + j] += w[j];
-        }
-      }
-      
-      inputPos = bestOffset;
-      outputPos += wsolaHop;
-    }
-    
-    for (let i = 0; i < out.length; i++) {
-      if (norm[i] > 0.001) out[i] /= norm[i];
-    }
-  }
-  
-  return finalBuffer;
+  return buffer;
 }
 
 function playBuffer(buffer) {
@@ -270,32 +222,27 @@ function playBuffer(buffer) {
   
   currentSource = audioCtx.createBufferSource();
   currentSource.buffer = buffer;
-  currentSource.playbackRate.value = 1.0;
+  currentSource.playbackRate.value = TOM_RATE; //Tom-эффект: выше + быстрее
   
-  currentSource.connect(analyser);
-  analyser.connect(audioCtx.destination);
-  
+  currentSource.connect(playAnalyser);
   currentSource.onended = () => {
     isPlaying = false;
     mouthVolume = 0;
     mouthIsOpen = false;
-    hintEl.innerHTML = '🎤 НАЖМИ И ГОВОРИ<br><small>замолчи на 2.5 сек — повторит сам</small>';
+    setBtn('idle');
   };
-  
   currentSource.start();
-  hintEl.innerHTML = '🔊 ВОСПРОИЗВЕДЕНИЕ (×3.2 pitch, ×0.75 tempo)';
+  setBtn('play');
 }
 
 function getAudioVolume() {
-  if (!analyser || (!isPlaying && !isRecording)) return 0;
-  const data = new Uint8Array(analyser.frequencyBinCount);
-  analyser.getByteFrequencyData(data);
-  const binHz = audioCtx.sampleRate / analyser.fftSize;
-  const lowBin = Math.floor(300 / binHz);
-  const highBin = Math.min(data.length - 1, Math.floor(3400 / binHz));
-  let sum = 0, count = 0;
-  for (let i = lowBin; i <= highBin; i++) { sum += data[i]; count++; }
-  return count > 0 ? (sum / count / 255) : 0;
+  const an = isPlaying ? playAnalyser : (isRecording ? recAnalyser : null);
+  if (!an) return 0;
+  const data = new Uint8Array(an.frequencyBinCount);
+  an.getByteFrequencyData(data);
+  let sum = 0;
+  for (let i = 0; i < data.length; i++) sum += data[i];
+  return sum / data.length / 255;
 }
 
 // === ГРАФИКА ===
@@ -307,13 +254,6 @@ function smoothstep(e0, e1, x) {
 function hash(x, y) {
   const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return s - Math.floor(s);
-}
-function noise(x, y) {
-  const ix = Math.floor(x), iy = Math.floor(y);
-  const fx = x - ix, fy = y - iy;
-  const u = fx*fx*(3-2*fx), v = fy*fy*(3-2*fy);
-  const a = hash(ix, iy), b = hash(ix+1, iy), c = hash(ix, iy+1), d = hash(ix+1, iy+1);
-  return a + (b-a)*u + (c-a)*v + (a-b-c+d)*u*v;
 }
 
 function generateIrisTexture() {
@@ -520,7 +460,7 @@ function renderMouth() {
     return;
   }
   
-  // ПОКОЙ: W-форма с зубиком
+  // ПОКОЙ: W с зубиком
   const breathe = Math.sin(time * 1.8) * 0.02;
   const baseY = yCenter + breathe;
   const amp = IS_MOBILE ? 3.0 : 3.5;
@@ -560,24 +500,14 @@ function render() {
     mouthVolume *= 0.85;
   }
   
-  // АВТОЗАПУСК ПО ТИШИНЕ
+  // АВТОСТОП ПО ТИШИНЕ (только после того как услышали голос)
   if (isRecording) {
     const now = performance.now();
     if (mouthVolume > VOICE_THRESHOLD) {
+      heardVoice = true;
       lastVoiceTime = now;
-      silenceTimer = 0;
-    } else {
-      silenceTimer = now - lastVoiceTime;
-    }
-    
-    // Обновляем подсказку с таймером
-    const secsLeft = Math.max(0, (SILENCE_TIMEOUT - silenceTimer) / 1000).toFixed(1);
-    if (silenceTimer > 500) {
-      hintEl.innerHTML = `🔴 ЗАПИСЬ... тишина ${secsLeft}с<br><small>замолчи — повторит сам</small>`;
-    }
-    
-    if (silenceTimer >= SILENCE_TIMEOUT) {
-      stopRecording();
+    } else if (heardVoice && now - lastVoiceTime >= SILENCE_TIMEOUT) {
+      stopRecording(); // микрофон выкл -> сразу воспроизведение
     }
   }
   
@@ -624,7 +554,7 @@ function updatePhysics() {
     sharedTargetPupil = clamp(sharedTargetPupil + mouthVolume * 0.5, 0.45, 1.9);
   }
   
-  eyes.forEach((eye, idx) => {
+  eyes.forEach((eye) => {
     const localDx = mx - eye.cx;
     const localDy = my - eye.cy;
     const normDx = localDx / eye.radius;
@@ -637,17 +567,19 @@ function updatePhysics() {
   });
 }
 
+// === УПРАВЛЕНИЕ ===
+micBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (isPlaying) { stopPlayback(); return; }
+  if (isRecording) { stopRecording(); return; }
+  startRecording();
+});
+
 window.addEventListener('resize', () => { resize(); });
 window.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
 window.addEventListener('touchmove', e => {
-  e.preventDefault(); mx = e.touches[0].clientX; my = e.touches[0].clientY;
-}, {passive: false});
-
-// Нажатие = начать запись. Отпускание = принудительный стоп (если не сработал авто).
-window.addEventListener('mousedown', (e) => { if (e.target === cv) startRecording(); });
-window.addEventListener('mouseup', () => { if (isRecording) stopRecording(); });
-window.addEventListener('touchstart', (e) => { if (e.target === cv) startRecording(); }, {passive: true});
-window.addEventListener('touchend', () => { if (isRecording) stopRecording(); });
+  mx = e.touches[0].clientX; my = e.touches[0].clientY;
+}, {passive: true});
 
 generateIrisTexture();
 resize();
