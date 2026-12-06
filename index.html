@@ -24,10 +24,11 @@
 
 <script>
 /**
- * CRIMSON FACE ENGINE v45.0 (TALKING TOM PRO)
+ * CRIMSON FACE ENGINE v46.0 (TALKING TOM PRO — W + 0/_ LIPSYNC)
+ * - Покой: W-форма с зубиком
+ * - Речь: чередование "0" (громко) и "_" (тихо) с гистерезисом
+ * - WSOLA pitch ×2.5, tempo ×0.9
  * - Шумоподавление (noiseSuppression + bandpass)
- * - Pitch shifter WSOLA: голос ×2.5 выше, скорость ×0.9
- * - Рот в форме "0" (открыт) / "_" (закрыт) по громкости
  */
 (function(){
 "use strict";
@@ -71,7 +72,7 @@ const eyes = [
   { cx: 0, cy: 0, radius: 0, yaw: 0, pitch: 0, pupilSize: 1.0 }
 ];
 
-const mouth = { cx: 0, cy: 0, width: 0, openness: 0, animOpenness: 0 };
+const mouth = { cx: 0, cy: 0, width: 0 };
 let globalBlink = 0;
 let blinkTimer = Math.random() * 3;
 
@@ -79,7 +80,7 @@ const irisData = new Float32Array(IT * IT);
 let batches = [];
 for(let i=0; i<PLEN; i++) batches[i] = [];
 
-// === АУДИО СИСТЕМА ===
+// === АУДИО ===
 let audioCtx = null;
 let mediaRecorder = null;
 let audioChunks = [];
@@ -90,16 +91,20 @@ let analyser = null;
 let mouthVolume = 0;
 let audioStream = null;
 
-// НАСТРОЙКИ ГОЛОСА
-const PITCH_FACTOR = 2.5;   // ×2.5 выше (как у Тома, но сильнее)
-const TEMPO_FACTOR = 0.9;   // ×0.9 = чуть медленнее
+const PITCH_FACTOR = 2.5;
+const TEMPO_FACTOR = 0.9;
+
+// Гистерезис для чередования 0/_
+let mouthIsOpen = false;
+const OPEN_THRESHOLD = 0.28;
+const CLOSE_THRESHOLD = 0.15;
 
 function initAudio() {
   if (audioCtx) return;
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   analyser = audioCtx.createAnalyser();
   analyser.fftSize = 256;
-  analyser.smoothingTimeConstant = 0.7;
+  analyser.smoothingTimeConstant = 0.65;
 }
 
 async function startRecording() {
@@ -107,56 +112,36 @@ async function startRecording() {
     initAudio();
     if (audioCtx.state === 'suspended') await audioCtx.resume();
     
-    // ШУМОПОДАВЛЕНИЕ НА УРОВНЕ БРАУЗЕРА
     audioStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        noiseSuppression: true,      // подавление фонового шума
-        echoCancellation: true,      // эхоподавление
-        autoGainControl: true,       // авто-громкость
-        channelCount: 1
-      }
+      audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true, channelCount: 1 }
     });
     
-    // BANDPASS ФИЛЬТР — только голосовой диапазон (300-3400 Гц)
     const source = audioCtx.createMediaStreamSource(audioStream);
     const highpass = audioCtx.createBiquadFilter();
-    highpass.type = 'highpass';
-    highpass.frequency.value = 250;
-    highpass.Q.value = 0.7;
-    
+    highpass.type = 'highpass'; highpass.frequency.value = 250; highpass.Q.value = 0.7;
     const lowpass = audioCtx.createBiquadFilter();
-    lowpass.type = 'lowpass';
-    lowpass.frequency.value = 3800;
-    lowpass.Q.value = 0.7;
+    lowpass.type = 'lowpass'; lowpass.frequency.value = 3800; lowpass.Q.value = 0.7;
     
-    // Фильтруем для анализа (запись идёт через MediaRecorder напрямую)
     source.connect(highpass);
     highpass.connect(lowpass);
     lowpass.connect(analyser);
     
-    // MediaRecorder пишет уже обработанный поток через MediaStreamDestination
     const dest = audioCtx.createMediaStreamDestination();
     lowpass.connect(dest);
     
     mediaRecorder = new MediaRecorder(dest.stream);
     audioChunks = [];
     
-    mediaRecorder.ondataavailable = (e) => {
-      if (e.data.size > 0) audioChunks.push(e.data);
-    };
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
     
     mediaRecorder.onstop = async () => {
       try {
         const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
         const arrayBuffer = await audioBlob.arrayBuffer();
         const rawBuffer = await audioCtx.decodeAudioData(arrayBuffer);
-        
-        // ПИТЧ-ШИФТ + ТЕМПО-КОРРЕКЦИЯ
         const shifted = pitchShiftWSOLA(rawBuffer, PITCH_FACTOR, TEMPO_FACTOR);
         playBuffer(shifted);
-      } catch(e) {
-        console.error('Ошибка декодирования:', e);
-      }
+      } catch(e) { console.error(e); }
     };
     
     mediaRecorder.start();
@@ -177,26 +162,18 @@ function stopRecording() {
   }
 }
 
-// === WSOLA PITCH/TEMPO SHIFT ===
-// Реализует независимое изменение высоты и темпа
 function pitchShiftWSOLA(inputBuffer, pitchFactor, tempoFactor) {
   const sr = inputBuffer.sampleRate;
   const numCh = inputBuffer.numberOfChannels;
   const inputLen = inputBuffer.length;
   
-  // Шаг 1: Pitch shift через overlap-add (меняет pitch И tempo вместе)
-  // После pitch shift ×P длина становится inputLen/P, tempo ускоряется ×P
-  // Шаг 2: WSOLA для tempo, чтобы вернуть нужную скорость
-  
-  // Промежуточный буфер после pitch shift
   const afterPitchLen = Math.floor(inputLen / pitchFactor);
   let intermediate = audioCtx.createBuffer(numCh, afterPitchLen, sr);
   
-  const frameSize = Math.floor(sr * 0.04); // 40ms фреймы
+  const frameSize = Math.floor(sr * 0.04);
   const hopSize = Math.floor(frameSize / 4);
   const newHop = Math.round(hopSize * pitchFactor);
   
-  // Окно Хэннинга
   const win = new Float32Array(frameSize);
   for (let i = 0; i < frameSize; i++) {
     win[i] = 0.5 * (1 - Math.cos(2 * Math.PI * i / frameSize));
@@ -205,9 +182,6 @@ function pitchShiftWSOLA(inputBuffer, pitchFactor, tempoFactor) {
   for (let ch = 0; ch < numCh; ch++) {
     const input = inputBuffer.getChannelData(ch);
     const out = intermediate.getChannelData(ch);
-    
-    // Нормализация по перекрытию
-    const overlapCount = Math.ceil(frameSize / newHop);
     const norm = new Float32Array(out.length);
     
     for (let i = 0, pos = 0; pos < out.length && i + frameSize <= input.length; i += hopSize, pos += newHop) {
@@ -223,12 +197,7 @@ function pitchShiftWSOLA(inputBuffer, pitchFactor, tempoFactor) {
     }
   }
   
-  // Шаг 2: WSOLA для tempo (меняет длину без изменения pitch)
-  // Нужно замедлить в (pitchFactor / tempoFactor) раз относительно промежуточного
-  // Промежуточный уже быстрее в pitchFactor раз, нужно чтобы финальный был в tempoFactor
-  // Значит stretch factor = pitchFactor * tempoFactor
   const stretchFactor = pitchFactor * tempoFactor;
-  
   const finalLen = Math.floor(intermediate.length * stretchFactor);
   const finalBuffer = audioCtx.createBuffer(numCh, finalLen, sr);
   
@@ -246,31 +215,24 @@ function pitchShiftWSOLA(inputBuffer, pitchFactor, tempoFactor) {
     let outputPos = 0;
     
     while (outputPos + wsolaFrame < out.length && inputPos + wsolaFrame * 2 < input.length) {
-      // Окно Хэннинга
       const w = new Float32Array(wsolaFrame);
       for (let i = 0; i < wsolaFrame; i++) {
         w[i] = 0.5 * (1 - Math.cos(2 * Math.PI * i / wsolaFrame));
       }
       
-      // Поиск лучшего совпадения (cross-correlation)
       let bestOffset = inputPos + newWsolaHop;
       let bestScore = -Infinity;
-      
       const searchStart = Math.max(0, inputPos + newWsolaHop - searchRange);
       const searchEnd = Math.min(input.length - wsolaFrame, inputPos + newWsolaHop + searchRange);
       
       for (let cand = searchStart; cand <= searchEnd; cand++) {
         let score = 0;
-        for (let j = 0; j < wsolaFrame; j += 4) { // шаг 4 для скорости
+        for (let j = 0; j < wsolaFrame; j += 4) {
           score += input[inputPos + j] * input[cand + j];
         }
-        if (score > bestScore) {
-          bestScore = score;
-          bestOffset = cand;
-        }
+        if (score > bestScore) { bestScore = score; bestOffset = cand; }
       }
       
-      // Overlap-add
       for (let j = 0; j < wsolaFrame; j++) {
         if (outputPos + j < out.length) {
           out[outputPos + j] += input[inputPos + j] * w[j];
@@ -293,10 +255,11 @@ function pitchShiftWSOLA(inputBuffer, pitchFactor, tempoFactor) {
 function playBuffer(buffer) {
   if (isPlaying) return;
   isPlaying = true;
+  mouthIsOpen = false;
   
   currentSource = audioCtx.createBufferSource();
   currentSource.buffer = buffer;
-  currentSource.playbackRate.value = 1.0; // скорость уже заложена в buffer
+  currentSource.playbackRate.value = 1.0;
   
   currentSource.connect(analyser);
   analyser.connect(audioCtx.destination);
@@ -304,26 +267,23 @@ function playBuffer(buffer) {
   currentSource.onended = () => {
     isPlaying = false;
     mouthVolume = 0;
+    mouthIsOpen = false;
     hintEl.innerHTML = '🎤 НАЖМИ И ГОВОРИ<br><small>отпусти чтобы воспроизвести</small>';
   };
   
   currentSource.start();
-  hintEl.innerHTML = '🔊 ВОСПРОИЗВЕДЕНИЕ (×2.5 pitch, ×0.9 tempo)';
+  hintEl.innerHTML = '🔊 ВОСПРОИЗВЕДЕНИЕ';
 }
 
 function getAudioVolume() {
   if (!analyser || (!isPlaying && !isRecording)) return 0;
   const data = new Uint8Array(analyser.frequencyBinCount);
   analyser.getByteFrequencyData(data);
-  // Только голосовой диапазон (300-3400 Гц)
   const binHz = audioCtx.sampleRate / analyser.fftSize;
   const lowBin = Math.floor(300 / binHz);
   const highBin = Math.min(data.length - 1, Math.floor(3400 / binHz));
   let sum = 0, count = 0;
-  for (let i = lowBin; i <= highBin; i++) {
-    sum += data[i];
-    count++;
-  }
+  for (let i = lowBin; i <= highBin; i++) { sum += data[i]; count++; }
   return count > 0 ? (sum / count / 255) : 0;
 }
 
@@ -388,7 +348,7 @@ function resize() {
   eyes[0].cx = W/2 - spacing/2; eyes[0].cy = H * 0.38; eyes[0].radius = maxRadius;
   eyes[1].cx = W/2 + spacing/2; eyes[1].cy = H * 0.38; eyes[1].radius = maxRadius;
   mouth.cx = W / 2; mouth.cy = eyes[0].cy + maxRadius * 1.4; 
-  mouth.width = maxRadius * 0.9;
+  mouth.width = maxRadius * 1.8;
 }
 
 function drawCell(c, r, paletteIdx) {
@@ -492,80 +452,97 @@ function renderEye(eye, isLeft) {
   }
 }
 
-// === РОТ: ФОРМА "0" ИЛИ "_" ===
-// mouth.animOpenness 0 = полностью закрыт ("_"), 1 = полностью открыт ("0")
+// === РОТ: W в покое, чередование 0/_ при речи ===
 function renderMouth() {
   const mcx = mouth.cx;
   const mcy = mouth.cy;
   const mw = mouth.width;
   
-  // Плавный переход между формами
-  const targetOpen = isPlaying ? clamp(mouthVolume * 3.0, 0, 1) : 0;
-  mouth.animOpenness += (targetOpen - mouth.animOpenness) * 0.25;
-  
-  // Если почти закрыт — рисуем "_" (горизонтальная линия)
-  // Если открыт — рисуем "0" (эллипс)
-  // Между ними — эллипс с малой высотой (визуально плавно)
-  
-  const open = mouth.animOpenness;
-  
   const xLeft = (mcx - mw) / cw;
   const xRight = (mcx + mw) / cw;
   const yCenter = mcy / ch;
   
-  // Максимальная высота овала
-  const maxH = IS_MOBILE ? 4.0 : 5.0;
-  const h = Math.max(0.3, open * maxH); // при open=0 всё равно есть толщина 0.3 = "_"
-  
-  const brightness = 0.8;
+  const brightness = 0.75;
   const idx = Math.floor(brightness * 19) + 60;
   
-  // Рисуем эллипс "0" (контур)
-  // Уравнение: ((x-cx)/rx)^2 + ((y-cy)/ry)^2 = 1
-  // Проходим по колонкам и рисуем верхнюю и нижнюю точки эллипса
-  
-  const rx = (xRight - xLeft) / 2;
-  const cxGrid = (xLeft + xRight) / 2;
-  const ry = h / 2;
-  
-  // Если ry очень мал (< 0.5) — это essentially "_" (линия)
-  // Иначе рисуем контур овала
-  
-  if (ry < 0.4) {
-    // ФОРМА "_": горизонтальная линия
-    const lineY = Math.round(yCenter);
-    for (let c = Math.round(xLeft); c <= Math.round(xRight); c++) {
-      if (c >= 0 && c < cols && lineY >= 0 && lineY < rows) {
-        drawCell(c, lineY, idx);
-      }
-    }
-  } else {
-    // ФОРМА "0": контур эллипса
-    // Верхняя и нижняя дуги
-    for (let c = Math.floor(xLeft); c <= Math.ceil(xRight); c++) {
-      if (c < 0 || c >= cols) continue;
-      const dx = (c - cxGrid) / rx;
-      if (Math.abs(dx) > 1) continue;
-      const dy = Math.sqrt(1 - dx*dx) * ry;
-      
-      const yTop = Math.round(yCenter - dy);
-      const yBot = Math.round(yCenter + dy);
-      
-      if (yTop >= 0 && yTop < rows) drawCell(c, yTop, idx);
-      if (yBot >= 0 && yBot < rows && yBot !== yTop) drawCell(c, yBot, idx);
+  // === РЕЖИМ РЕЧИ: чередование 0 и _ с гистерезисом ===
+  if (isPlaying) {
+    // Обновляем состояние открыт/закрыт
+    if (mouthIsOpen) {
+      if (mouthVolume < CLOSE_THRESHOLD) mouthIsOpen = false;
+    } else {
+      if (mouthVolume > OPEN_THRESHOLD) mouthIsOpen = true;
     }
     
-    // Левая и правая вертикальные стороны (для замкнутости)
-    const leftC = Math.round(xLeft);
-    const rightC = Math.round(xRight);
-    if (leftC >= 0 && leftC < cols) {
-      for (let r = Math.round(yCenter - ry); r <= Math.round(yCenter + ry); r++) {
-        if (r >= 0 && r < rows) drawCell(leftC, r, idx);
+    if (mouthIsOpen) {
+      // ФОРМА "0" — эллипс (контур)
+      const rx = (xRight - xLeft) / 2;
+      const cxGrid = (xLeft + xRight) / 2;
+      // Высота овала зависит от громкости (чем громче — тем шире открыть)
+      const ry = Math.max(1.5, mouthVolume * 4.5);
+      
+      // Верхняя и нижняя дуги
+      for (let c = Math.floor(xLeft); c <= Math.ceil(xRight); c++) {
+        if (c < 0 || c >= cols) continue;
+        const dx = (c - cxGrid) / rx;
+        if (Math.abs(dx) > 1) continue;
+        const dy = Math.sqrt(1 - dx*dx) * ry;
+        const yTop = Math.round(yCenter - dy);
+        const yBot = Math.round(yCenter + dy);
+        if (yTop >= 0 && yTop < rows) drawCell(c, yTop, idx);
+        if (yBot >= 0 && yBot < rows && yBot !== yTop) drawCell(c, yBot, idx);
+      }
+      // Боковые стороны
+      const leftC = Math.round(xLeft);
+      const rightC = Math.round(xRight);
+      if (leftC >= 0 && leftC < cols) {
+        for (let r = Math.round(yCenter - ry); r <= Math.round(yCenter + ry); r++) {
+          if (r >= 0 && r < rows) drawCell(leftC, r, idx);
+        }
+      }
+      if (rightC >= 0 && rightC < cols && rightC !== leftC) {
+        for (let r = Math.round(yCenter - ry); r <= Math.round(yCenter + ry); r++) {
+          if (r >= 0 && r < rows) drawCell(rightC, r, idx);
+        }
+      }
+    } else {
+      // ФОРМА "_" — горизонтальная линия
+      const lineY = Math.round(yCenter);
+      for (let c = Math.round(xLeft); c <= Math.round(xRight); c++) {
+        if (c >= 0 && c < cols && lineY >= 0 && lineY < rows) {
+          drawCell(c, lineY, idx);
+        }
       }
     }
-    if (rightC >= 0 && rightC < cols && rightC !== leftC) {
-      for (let r = Math.round(yCenter - ry); r <= Math.round(yCenter + ry); r++) {
-        if (r >= 0 && r < rows) drawCell(rightC, r, idx);
+    return;
+  }
+  
+  // === РЕЖИМ ПОКОЯ: W-форма с зубиком ===
+  const breathe = Math.sin(time * 1.8) * 0.02;
+  const baseY = yCenter + breathe;
+  const amp = IS_MOBILE ? 3.0 : 3.5;
+  
+  const points = [
+    { x: xLeft, y: baseY - amp*0.4 },
+    { x: xLeft + (xRight-xLeft)*0.22, y: baseY + amp*1.0 },
+    { x: xLeft + (xRight-xLeft)*0.44, y: baseY - amp*0.7 },
+    { x: xLeft + (xRight-xLeft)*0.56, y: baseY - amp*0.7 },
+    { x: xLeft + (xRight-xLeft)*0.78, y: baseY + amp*1.5 },  // ЗУБ
+    { x: xRight, y: baseY - amp*0.3 }
+  ];
+  
+  for (let i = 0; i < points.length - 1; i++) {
+    const p1 = points[i];
+    const p2 = points[i+1];
+    const steps = Math.max(12, Math.floor(Math.abs(p2.x - p1.x) * 5));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const x = p1.x + (p2.x - p1.x) * t;
+      const y = p1.y + (p2.y - p1.y) * t;
+      const cx = Math.round(x);
+      const cy = Math.round(y);
+      if (cx >= 0 && cx < cols && cy >= 0 && cy < rows) {
+        drawCell(cx, cy, idx);
       }
     }
   }
@@ -619,7 +596,6 @@ function updatePhysics() {
   const globalDist = Math.sqrt(globalDx*globalDx + globalDy*globalDy) / (W * 0.3);
   let sharedTargetPupil = clamp(1.35 - globalDist * 0.9, 0.45, 1.8);
   
-  // Зрачки расширяются при разговоре
   if (isPlaying || isRecording) {
     sharedTargetPupil = clamp(sharedTargetPupil + mouthVolume * 0.5, 0.45, 1.9);
   }
@@ -635,10 +611,6 @@ function updatePhysics() {
     eye.pitch += (targetPitch - eye.pitch) * 0.14;
     eye.pupilSize += (sharedTargetPupil - eye.pupilSize) * 0.12;
   });
-  
-  const mouthDist = Math.sqrt(Math.pow(mx - mouth.cx, 2) + Math.pow(my - mouth.cy, 2));
-  const targetOpenness = clamp(1 - mouthDist / (W * 0.35), 0, 0.15);
-  mouth.openness += (targetOpenness - mouth.openness) * 0.08;
 }
 
 window.addEventListener('resize', () => { resize(); });
