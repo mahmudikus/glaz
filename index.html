@@ -4,21 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#050202">
-<title>Crimson Face | W-Mouth with Tooth</title>
+<title>Crimson Face | Talking Tom Mode</title>
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #050202; overflow: hidden; user-select: none; }
   #cv { position: absolute; top: 0; left: 0; display: block; image-rendering: pixelated; }
+  
+  #hint {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    font-family: 'Consolas', monospace; font-size: 13px;
+    color: #c8102e; text-shadow: 0 0 8px rgba(200,16,46,0.6);
+    pointer-events: none; z-index: 10; text-align: center;
+    opacity: 0.8; transition: opacity 0.3s;
+  }
+  #hint.hidden { opacity: 0; }
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
+<div id="hint">🎤 НАЖМИ И ГОВОРИ<br><small>отпусти чтобы воспроизвести</small></div>
 
 <script>
 /**
- * CRIMSON FACE ENGINE v41.0 (W-MOUTH WITH TOOTH, DEEPER CURVES)
- * - W-форма с увеличенным изгибом
- * - Острый зуб (глубокая впадина справа)
- * - Тонкая линия
+ * CRIMSON FACE ENGINE v44.0 (TALKING TOM MODE)
+ * - Запись голоса через микрофон
+ * - Воспроизведение с повышенным питчем (как у Talking Tom)
+ * - Анимация рта по громкости (lip sync)
+ * - Реакция глаз на звук
  */
 (function(){
 "use strict";
@@ -34,19 +45,19 @@ const PALETTE = [];
 function generatePalette() {
   for(let i=0; i<20; i++) {
     const t = i/19;
-    PALETTE.push({ c: CHAR_HASH, r: Math.floor(t*30), g: Math.floor(t*5), b: Math.floor(t*8), a: 1.0 });
+    PALETTE.push({ c: CHAR_HASH, r: Math.floor(t*20), g: 0, b: 0, a: 1.0 });
   }
   for(let i=0; i<40; i++) {
     const t = i/39;
-    const r = Math.floor(60 + t*195); 
-    const g = Math.floor(5 + t*25);
-    const b = Math.floor(8 + t*30);
+    const r = Math.floor(100 + t*155); 
+    const g = Math.floor(t*5);
+    const b = Math.floor(t*5);
     PALETTE.push({ c: CHAR_HASH, r, g, b, a: 1.0 });
   }
   for(let i=0; i<20; i++) {
     const t = i/19;
     const val = Math.floor(150 + t*105);
-    PALETTE.push({ c: CHAR_SQUARE, r: val, g: Math.floor(val*0.98), b: Math.floor(val*0.95), a: 1.0 });
+    PALETTE.push({ c: CHAR_SQUARE, r: val, g: val, b: val, a: 1.0 });
   }
 }
 generatePalette();
@@ -54,6 +65,7 @@ const PLEN = PALETTE.length;
 
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d', { alpha: false });
+const hintEl = document.getElementById('hint');
 
 let W, H, cols, rows, cw, ch, ASPECT;
 let time = 0;
@@ -64,13 +76,100 @@ const eyes = [
   { cx: 0, cy: 0, radius: 0, yaw: 0, pitch: 0, pupilSize: 1.0 }
 ];
 
-const mouth = { cx: 0, cy: 0, width: 0, openness: 0 };
+const mouth = { cx: 0, cy: 0, width: 0, openness: 0, animOpenness: 0 };
 let globalBlink = 0;
 let blinkTimer = Math.random() * 3;
 
 const irisData = new Float32Array(IT * IT);
 let batches = [];
 for(let i=0; i<PLEN; i++) batches[i] = [];
+
+// === АУДИО СИСТЕМА (TALKING TOM) ===
+let audioCtx = null;
+let mediaRecorder = null;
+let audioChunks = [];
+let isRecording = false;
+let isPlaying = false;
+let currentSource = null;
+let analyser = null;
+let mouthVolume = 0; // Для анимации рта
+let audioStream = null;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.connect(audioCtx.destination);
+}
+
+async function startRecording() {
+  try {
+    initAudio();
+    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(audioStream);
+    audioChunks = [];
+    
+    mediaRecorder.ondataavailable = (e) => {
+      audioChunks.push(e.data);
+    };
+    
+    mediaRecorder.onstop = async () => {
+      const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+      const arrayBuffer = await audioBlob.arrayBuffer();
+      const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+      playWithPitch(audioBuffer);
+    };
+    
+    mediaRecorder.start();
+    isRecording = true;
+    hintEl.innerHTML = '🔴 ЗАПИСЬ...<br><small>отпусти чтобы воспроизвести</small>';
+  } catch(e) {
+    console.error('Микрофон недоступен:', e);
+    hintEl.innerHTML = '⚠️ МИКРОФОН НЕДОСТУПЕН';
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && isRecording) {
+    mediaRecorder.stop();
+    audioStream.getTracks().forEach(t => t.stop());
+    isRecording = false;
+    hintEl.classList.add('hidden');
+  }
+}
+
+function playWithPitch(audioBuffer) {
+  if (isPlaying) return;
+  isPlaying = true;
+  
+  currentSource = audioCtx.createBufferSource();
+  currentSource.buffer = audioBuffer;
+  
+  // ПОВЫШЕНИЕ ПИТЧА как у Talking Tom (1.5x = выше и быстрее)
+  currentSource.playbackRate.value = 1.5;
+  
+  currentSource.connect(analyser);
+  
+  currentSource.onended = () => {
+    isPlaying = false;
+    mouthVolume = 0;
+    hintEl.innerHTML = '🎤 НАЖМИ И ГОВОРИ<br><small>отпусти чтобы воспроизвести</small>';
+    setTimeout(() => hintEl.classList.remove('hidden'), 1000);
+  };
+  
+  currentSource.start();
+  hintEl.innerHTML = '🔊 ВОСПРОИЗВЕДЕНИЕ...';
+}
+
+function getAudioVolume() {
+  if (!analyser || !isPlaying) return 0;
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(data);
+  let sum = 0;
+  for (let i = 0; i < data.length; i++) sum += data[i];
+  return sum / data.length / 255;
+}
 
 function clamp(v, min, max) { return v < min ? min : (v > max ? max : v); }
 function smoothstep(e0, e1, x) {
@@ -97,64 +196,41 @@ function generateIrisTexture() {
       const dx = (x - half) / half;
       const d2 = dx*dx + dy*dy;
       if (d2 > 1) { irisData[y*IT+x] = 0; continue; }
-      
       const d = Math.sqrt(d2);
       const a = Math.atan2(dy, dx);
-      
-      const streaks = Math.pow(Math.abs(Math.sin(a*40 + d*8)), 2.5);
-      const fine = Math.pow(Math.abs(Math.sin(a*100 - d*15)), 3.0);
-      const bursts = Math.max(0, Math.sin(a*20 + d*5)) * Math.exp(-Math.pow((d-0.5)/0.3, 2));
-      
-      let val = (streaks*0.5 + fine*0.3 + bursts*0.4);
-      const ring = Math.exp(-Math.pow((d - 0.45)/0.08, 2));
-      val += ring * 0.6;
-      
-      val *= smoothstep(0, 0.15, d) * (1 - smoothstep(0.85, 1, d));
-      if (hash(x*2.1, y*1.9) > 0.985) val = 1.2;
-      
-      irisData[y*IT+x] = clamp(val, 0, 1.2);
+      const streaks = Math.pow(Math.abs(Math.sin(a*50 + d*12)), 3.5);
+      const fine = Math.pow(Math.abs(Math.sin(a*120 - d*20)), 4.0);
+      const bursts = Math.max(0, Math.sin(a*28 + d*7)) * Math.exp(-Math.pow((d-0.5)/0.25, 2));
+      let val = (streaks*0.7 + fine*0.4 + bursts*0.6);
+      const ring1 = Math.exp(-Math.pow((d - 0.4)/0.06, 2));
+      const ring2 = Math.exp(-Math.pow((d - 0.72)/0.05, 2));
+      val += ring1 * 1.0 + ring2 * 0.7;
+      val *= smoothstep(0, 0.1, d) * (1 - smoothstep(0.9, 1, d));
+      if (hash(x*2.1, y*1.9) > 0.975) val = 1.5;
+      irisData[y*IT+x] = clamp(val, 0, 1.5);
     }
   }
 }
 
 function resize() {
-  W = window.innerWidth;
-  H = window.innerHeight;
-  cv.width = W;
-  cv.height = H;
-  
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W; cv.height = H;
   const mCtx = document.createElement('canvas').getContext('2d');
   mCtx.font = `10px "Consolas", monospace`;
   const targetCellWidth = W / TARGET_COLS;
   const fontSize = targetCellWidth / 0.6; 
-  
   ctx.font = `${fontSize}px "Consolas", monospace`;
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'center';
-  
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   const m = ctx.measureText(CHAR_SQUARE);
-  cw = m.width;
-  ch = fontSize * 1.2; 
-  
+  cw = m.width; ch = fontSize * 1.2; 
   ASPECT = ch / cw; 
-  
-  cols = Math.ceil(W / cw);
-  rows = Math.ceil(H / ch);
-  
+  cols = Math.ceil(W / cw); rows = Math.ceil(H / ch);
   const scaleFactor = IS_MOBILE ? 0.95 : 1.0;
   const maxRadius = Math.min(W * 0.35, H * 0.45) / 2 * scaleFactor;
   const spacing = maxRadius * 2.8;
-  
-  eyes[0].cx = W/2 - spacing/2;
-  eyes[0].cy = H * 0.38;
-  eyes[0].radius = maxRadius;
-  
-  eyes[1].cx = W/2 + spacing/2;
-  eyes[1].cy = H * 0.38;
-  eyes[1].radius = maxRadius;
-  
-  mouth.cx = W / 2;
-  mouth.cy = eyes[0].cy + maxRadius * 1.4; 
+  eyes[0].cx = W/2 - spacing/2; eyes[0].cy = H * 0.38; eyes[0].radius = maxRadius;
+  eyes[1].cx = W/2 + spacing/2; eyes[1].cy = H * 0.38; eyes[1].radius = maxRadius;
+  mouth.cx = W / 2; mouth.cy = eyes[0].cy + maxRadius * 1.4; 
   mouth.width = maxRadius * 1.8;
 }
 
@@ -166,42 +242,32 @@ function drawCell(c, r, paletteIdx) {
 function renderEye(eye, isLeft) {
   const cosYaw = Math.cos(eye.yaw), sinYaw = Math.sin(eye.yaw);
   const cosPitch = Math.cos(eye.pitch), sinPitch = Math.sin(eye.pitch);
-  
   const rot = time * 0.03;
   const cosRot = Math.cos(rot), sinRot = Math.sin(rot);
-  
   const lx = eye.cx + eye.radius * (sinYaw * cosPitch * 0.8 - 0.18);
   const ly = eye.cy - eye.radius * (sinPitch * 0.8 + 0.18);
   const lSize = eye.radius * 0.06;
-  
   const pRadNorm = (0.28 / eye.pupilSize) / 0.35; 
   const pRad2 = pRadNorm * pRadNorm;
   
   for (let r = 0; r < rows; r++) {
     const py = (r + 0.5) * ch;
     const vy = ((py - eye.cy) / eye.radius) / ASPECT; 
-    
     for (let c = 0; c < cols; c++) {
       const px = (c + 0.5) * cw;
       const vx = (px - eye.cx) / eye.radius; 
-      
       const lidWidth = 1.0 - vx*vx;
       if (lidWidth < 0) continue; 
-      
       const topLidY = Math.sqrt(lidWidth) * 0.68;
       const botLidY = Math.sqrt(lidWidth) * 0.58;
-      
       const curTop = topLidY * (1 - globalBlink);
       const curBot = -botLidY * (1 - globalBlink);
-      
       const insideEye = (vy < curTop && vy > curBot && Math.abs(vx) < 0.98);
       
       if (!insideEye) {
         const distToTop = vy - curTop;
         const distToBot = curBot - vy;
-        
         const isOuterCorner = isLeft ? (vx > 0.78 && vx < 1.25) : (vx < -0.78 && vx > -1.25);
-        
         if (vy <= curTop && distToTop > -0.18) {
           if (isOuterCorner) {
              const wingY = curTop - (Math.abs(vx) - 0.78) * 0.55;
@@ -222,41 +288,26 @@ function renderEye(eye, isLeft) {
       const r2 = vx*vx + vy*vy;
       if (r2 > 1) continue;
       const z = Math.sqrt(1 - r2);
-      
       const x1 = vx * cosYaw - z * sinYaw; 
       const z1 = vx * sinYaw + z * cosYaw;
       const y2 = vy * cosPitch - z1 * sinPitch;
-      
-      const rx = x1 / 0.35;
-      const ry = y2 / 0.35;
+      const rx = x1 / 0.35; const ry = y2 / 0.35;
       const rr2 = rx*rx + ry*ry;
-      
       let palIdx = -1;
-      
       const ddx = px - lx, ddy = py - ly;
-      if (ddx*ddx + ddy*ddy < lSize*lSize) {
-        palIdx = PLEN - 1; 
-      }
-      else if (rr2 <= pRad2) {
-        palIdx = 0;
-      }
-      else if (rr2 <= 1.05 && rr2 > 0.95) {
-         palIdx = 1;
-      }
+      if (ddx*ddx + ddy*ddy < lSize*lSize) palIdx = PLEN - 1; 
+      else if (rr2 <= pRad2) palIdx = 0;
+      else if (rr2 <= 1.05 && rr2 > 0.95) palIdx = 1;
       else if (rr2 <= 1.0) {
         const tx = rx * cosRot - ry * sinRot;
         const ty = rx * sinRot + ry * cosRot;
-        
         const tu = Math.floor((tx + 1) * 0.5 * IT);
         const tv = Math.floor((ty + 1) * 0.5 * IT);
-        
         if (tu >= 0 && tu < IT && tv >= 0 && tv < IT) {
           const fib = irisData[tv * IT + tu];
-          const redStart = 20;
-          const redEnd = 60;
-          palIdx = redStart + Math.floor(clamp(fib, 0, 1) * (redEnd - redStart));
-          
-          if (rr2 < pRad2 + 0.05) palIdx = Math.min(palIdx + 10, redEnd);
+          const redStart = 20; const redEnd = 60;
+          palIdx = redStart + Math.floor(clamp(fib * 1.3, 0, 1) * (redEnd - redStart));
+          if (rr2 < pRad2 + 0.05) palIdx = Math.min(palIdx + 15, redEnd);
         }
       }
       else {
@@ -264,33 +315,27 @@ function renderEye(eye, isLeft) {
         const sideShadow = 0.3 * (vx*vx + vy*vy*0.5);
         let lum = 1.0 - sideShadow - shadowTop;
         lum = clamp(lum, 0.15, 1.0);
-        
         const absVx = Math.abs(vx);
         if (absVx > 0.4) {
           const veinHash = hash(c * 7.3 + (isLeft?1.1:5.5), r * 11.7 + (isLeft?3.3:7.7));
-          if (veinHash < 0.003) {
-            palIdx = 35;
-          }
+          if (veinHash < 0.003) palIdx = 35;
         }
-        
         if (palIdx === -1) {
           const whiteStart = 60;
           palIdx = whiteStart + Math.floor(lum * 19);
         }
-        
         if (rr2 > 1.0 && rr2 < 1.15) {
           const bleed = (1.15 - rr2) / 0.15;
           const redIdx = 45 + Math.floor(bleed * 14);
           if (bleed > 0.4) palIdx = redIdx;
         }
       }
-      
       if (palIdx !== -1) drawCell(c, r, palIdx);
     }
   }
 }
 
-// W-ФОРМА С ЗУБОМ И УВЕЛИЧЕННЫМ ИЗГИБОМ
+// РОТ С АНИМАЦИЕЙ ПО ГРОМКОСТИ
 function renderMouth() {
   const mcx = mouth.cx;
   const mcy = mouth.cy;
@@ -299,40 +344,40 @@ function renderMouth() {
   const breathe = Math.sin(time * 1.8) * 0.02;
   const openFactor = mouth.openness + breathe;
   
-  const baseY = mcy / ch + openFactor;
+  // АНИМАЦИЯ РТА ПО ГРОМКОСТИ
+  // Когда играет звук, рот открывается/закрывается в такт
+  const targetAnimOpen = isPlaying ? mouthVolume * 4.0 : 0;
+  mouth.animOpenness += (targetAnimOpen - mouth.animOpenness) * 0.3;
+  
+  const baseY = mcy / ch + openFactor + mouth.animOpenness;
   
   const xLeft = (mcx - mw) / cw;
   const xRight = (mcx + mw) / cw;
-  
-  // УВЕЛИЧЕННАЯ АМПЛИТУДА для более выраженного изгиба
   const amp = IS_MOBILE ? 3.0 : 3.5;
   
-  // W-ФОРМА С ЗУБОМ:
-  // Пики ВВЕРХ (меньший Y), впадины ВНИЗ (больший Y)
+  // При воспроизведении добавляем случайные колебания для эффекта речи
+  const speechWiggle = isPlaying ? (Math.random() - 0.5) * mouthVolume * 2 : 0;
+  
   const points = [
-    { x: xLeft, y: baseY - amp*0.4 },                          // Левый край (выше базы)
-    { x: xLeft + (xRight-xLeft)*0.22, y: baseY + amp*1.0 },    // Первая впадина ВНИЗ (глубоко)
-    { x: xLeft + (xRight-xLeft)*0.44, y: baseY - amp*0.7 },    // Подъем к центру (высоко)
-    { x: xLeft + (xRight-xLeft)*0.56, y: baseY - amp*0.7 },    // Центральный пик ВВЕРХ
-    { x: xLeft + (xRight-xLeft)*0.78, y: baseY + amp*1.5 },    // ЗУБ - очень глубокая впадина ВНИЗ
-    { x: xRight, y: baseY - amp*0.3 }                          // Правый край
+    { x: xLeft, y: baseY - amp*0.4 + speechWiggle },
+    { x: xLeft + (xRight-xLeft)*0.22, y: baseY + amp*1.0 + speechWiggle },
+    { x: xLeft + (xRight-xLeft)*0.44, y: baseY - amp*0.7 + speechWiggle },
+    { x: xLeft + (xRight-xLeft)*0.56, y: baseY - amp*0.7 + speechWiggle },
+    { x: xLeft + (xRight-xLeft)*0.78, y: baseY + amp*1.5 + speechWiggle },
+    { x: xRight, y: baseY - amp*0.3 + speechWiggle }
   ];
   
   const brightness = 0.75;
-  
   for (let i = 0; i < points.length - 1; i++) {
     const p1 = points[i];
     const p2 = points[i+1];
-    
     const steps = Math.max(12, Math.floor(Math.abs(p2.x - p1.x) * 5));
     for (let s = 0; s <= steps; s++) {
       const t = s / steps;
       const x = p1.x + (p2.x - p1.x) * t;
       const y = p1.y + (p2.y - p1.y) * t;
-      
       const cx = Math.round(x);
       const cy = Math.round(y);
-      
       if (cx >= 0 && cx < cols && cy >= 0 && cy < rows) {
         drawCell(cx, cy, clamp(Math.floor(brightness * 19) + 60, 60, 79));
       }
@@ -342,6 +387,13 @@ function renderMouth() {
 
 function render() {
   time += 0.016;
+  
+  // Получаем громкость для анимации рта
+  if (isPlaying) {
+    mouthVolume = getAudioVolume();
+  } else {
+    mouthVolume *= 0.9; // Плавное затухание
+  }
   
   ctx.fillStyle = '#050202';
   ctx.fillRect(0, 0, W, H);
@@ -380,22 +432,17 @@ function updatePhysics() {
   const globalDx = mx - W/2;
   const globalDy = my - H/2;
   const globalDist = Math.sqrt(globalDx*globalDx + globalDy*globalDy) / (W * 0.3);
-  
   const sharedTargetPupil = clamp(1.35 - globalDist * 0.9, 0.45, 1.8);
   
   eyes.forEach((eye, idx) => {
     const localDx = mx - eye.cx;
     const localDy = my - eye.cy;
-    
     const normDx = localDx / eye.radius;
     const normDy = localDy / eye.radius;
-    
     const targetYaw = clamp(normDx * 0.36, -0.95, 0.95);
     const targetPitch = clamp(normDy * 0.36, -0.95, 0.95); 
-    
     eye.yaw += (targetYaw - eye.yaw) * 0.14;
     eye.pitch += (targetPitch - eye.pitch) * 0.14;
-    
     eye.pupilSize += (sharedTargetPupil - eye.pupilSize) * 0.12;
   });
   
@@ -404,11 +451,26 @@ function updatePhysics() {
   mouth.openness += (targetOpenness - mouth.openness) * 0.08;
 }
 
+// === ОБРАБОТЧИКИ СОБЫТИЙ ДЛЯ ЗАПИСИ ===
 window.addEventListener('resize', () => { resize(); });
 window.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
 window.addEventListener('touchmove', e => {
   e.preventDefault(); mx = e.touches[0].clientX; my = e.touches[0].clientY;
 }, {passive: false});
+
+// ЗАПИСЬ ГОЛОСА: нажатие = начать запись, отпускание = стоп и воспроизведение
+window.addEventListener('mousedown', (e) => {
+  if (e.target === cv) startRecording();
+});
+window.addEventListener('mouseup', () => {
+  if (isRecording) stopRecording();
+});
+window.addEventListener('touchstart', (e) => {
+  if (e.target === cv) startRecording();
+}, {passive: true});
+window.addEventListener('touchend', () => {
+  if (isRecording) stopRecording();
+});
 
 generateIrisTexture();
 resize();
