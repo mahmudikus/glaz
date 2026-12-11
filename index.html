@@ -2,20 +2,120 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#050202">
-<title>ОЛЕЖА · crimson face</title>
+<meta name="description" content="Олежа — ASCII-лицо с голосом. Один файл; экспорт готового PWA-комплекта со своей иконкой.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Олежа">
+<link id="fav" rel="icon" type="image/png">
+<link id="ati" rel="apple-touch-icon">
+<title>ОЛЕЖА</title>
+<script>
+/* ===== ИКОНКА + МАНИФЕСТ (реальный файл комплекта или blob-фоллбэк) ===== */
+(function(){
+  function iconCanvas(S){
+    var c=document.createElement('canvas'); c.width=c.height=S;
+    var g=c.getContext('2d');
+    g.fillStyle='#050202'; g.fillRect(0,0,S,S);
+    var cell=S/72;
+    [-1,1].forEach(function(side){
+      var cx=S/2+side*S*0.215, cy=S*0.42, rx=S*0.19, ry=S*0.115;
+      var px=cx-side*S*0.06, py=cy+S*0.035, pr=S*0.078;
+      for(var y=cy-ry;y<cy+ry;y+=cell){
+        for(var x=cx-rx;x<cx+rx;x+=cell){
+          var nx=(x+cell/2-cx)/rx, ny=(y+cell/2-cy)/ry;
+          if(nx*nx+ny*ny>1) continue;
+          var d=Math.hypot(x+cell/2-px, y+cell/2-py);
+          if(d<pr) g.fillStyle='#2b0407';
+          else if(d<pr*1.2) g.fillStyle='#7a0d18';
+          else { var v=228+Math.floor(((x*7+y*13)%27)); g.fillStyle='rgb('+v+','+v+','+v+')'; }
+          g.fillRect(x+cell*0.12, y+cell*0.12, cell*0.76, cell*0.76);
+        }
+      }
+    });
+    g.strokeStyle='#f2ece6'; g.lineWidth=S*0.016; g.lineCap='round';
+    g.setLineDash([S*0.055,S*0.045]);
+    g.beginPath();
+    var W=[[0.27,0.60],[0.38,0.615],[0.46,0.60],[0.54,0.60],[0.63,0.615],[0.73,0.60]];
+    g.moveTo(W[0][0]*S,W[0][1]*S);
+    for(var i=1;i<W.length;i++) g.lineTo(W[i][0]*S,W[i][1]*S);
+    g.stroke();
+    return c;
+  }
+  window.__olezhaIcon = iconCanvas;
+  var i192=iconCanvas(192).toDataURL('image/png'), i512=iconCanvas(512).toDataURL('image/png');
+  document.getElementById('fav').href=i192;
+  document.getElementById('ati').href=i192;
+  window.__olezhaBoot = (async function(){
+    var hasKit=false;
+    if(location.protocol==='http:'||location.protocol==='https:'){
+      try{ var r=await fetch('manifest.webmanifest',{method:'HEAD'}); hasKit=r.ok; }catch(e){}
+    }
+    if(hasKit){
+      var l=document.createElement('link'); l.rel='manifest'; l.href='manifest.webmanifest';
+      document.head.appendChild(l);
+      document.getElementById('ati').href='icon-192.png';
+      if('serviceWorker' in navigator){
+        try{ await navigator.serviceWorker.register('sw.js'); }catch(e){}
+      }
+    }else if(location.protocol==='http:'||location.protocol==='https:'){
+      var man={
+        name:'Олежа — crimson face', short_name:'Олежа',
+        description:'ASCII-лицо Олежи: следит взглядом, повторяет голос, ахегао-режим.',
+        id:'olezha-single', start_url:location.href, scope:location.href.replace(/[^/]*$/,''),
+        display:'standalone', orientation:'any',
+        background_color:'#050202', theme_color:'#050202',
+        icons:[
+          {src:i192,sizes:'192x192',type:'image/png',purpose:'any'},
+          {src:i512,sizes:'512x512',type:'image/png',purpose:'any'},
+          {src:i512,sizes:'512x512',type:'image/png',purpose:'maskable'}
+        ]
+      };
+      var lb=document.createElement('link'); lb.rel='manifest';
+      lb.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));
+      document.head.appendChild(lb);
+    }
+    window.__olezhaKit=hasKit;
+    document.dispatchEvent(new Event('olezha-boot'));
+  })();
+})();
+</script>
 <style>
   :root{
     --ink:#050202; --blood:#c8102e; --scarlet:#ff2a3c; --ember:#7a0d18;
     --paper:#f2ece6; --bone:#9a8a84; --ash:#5a4a44; --panel:#120406;
+    --ok:#3ddc84; --warn:#ffb020;
   }
   html,body{margin:0;padding:0;width:100%;height:100%;background:var(--ink);overflow:hidden;
-    user-select:none;-webkit-user-select:none;font-family:'Consolas','Courier New',monospace;}
-  #cv{position:absolute;inset:0;display:block;image-rendering:pixelated;}
+    user-select:none;-webkit-user-select:none;font-family:'Consolas','Courier New',monospace;
+    overscroll-behavior:none;}
+  #cv{position:absolute;inset:0;display:block;image-rendering:pixelated;touch-action:none;}
 
-  /* ===== нижние кнопки ===== */
-  #dock{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:16px;z-index:30;}
+  #topbar{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;z-index:60;display:flex;gap:8px;}
+  .tbtn{width:46px;height:46px;border-radius:50%;background:#160406;border:2px solid var(--blood);
+    color:var(--scarlet);font-size:19px;cursor:pointer;-webkit-tap-highlight-color:transparent;
+    display:flex;align-items:center;justify-content:center;padding:0;transition:transform .3s,background .2s;position:relative;}
+  .tbtn:active{transform:scale(.92);}
+  #gearBtn.open{transform:rotate(90deg);background:var(--ember);}
+  #gearBtn.muted::after{content:'🔇';position:absolute;right:-5px;bottom:-5px;font-size:11px;
+    background:#160406;border:1px solid var(--blood);border-radius:50%;padding:1px;}
+  #installBtn{display:none;border-color:var(--ok);color:var(--ok);}
+  #installBtn.show{display:flex;animation:pulse 1.6s infinite;}
+
+  #netChip{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    z-index:40;font-size:9px;letter-spacing:1.5px;padding:6px 12px;border-radius:20px;
+    background:rgba(18,4,6,.85);border:1px solid var(--warn);color:var(--warn);
+    display:none;max-width:74vw;text-align:center;pointer-events:none;}
+  #netChip.show{display:block;}
+
+  #perfChip{position:fixed;top:calc(16px + env(safe-area-inset-top));right:14px;z-index:40;font-size:9px;letter-spacing:1.5px;
+    color:var(--ash);background:rgba(18,4,6,.7);border:1px solid rgba(200,16,46,.3);
+    padding:5px 9px;border-radius:20px;pointer-events:none;}
+  #perfChip b{color:var(--scarlet);font-weight:normal;}
+
+  #dock{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:16px;z-index:30;}
   .round{width:66px;height:66px;border-radius:50%;background:#160406;border:2px solid var(--blood);
     color:var(--scarlet);font-size:26px;line-height:1;cursor:pointer;padding:0;
     box-shadow:0 0 14px rgba(200,16,46,.35);-webkit-tap-highlight-color:transparent;touch-action:manipulation;
@@ -27,24 +127,9 @@
   #aheBtn.on{background:var(--ember);border-color:var(--scarlet);box-shadow:0 0 26px rgba(255,42,60,.85);animation:pulse 1.4s infinite;}
   @keyframes pulse{0%,100%{box-shadow:0 0 8px rgba(255,42,60,.4)}50%{box-shadow:0 0 26px rgba(255,42,60,.95)}}
 
-  /* ===== шестерёнка настроек ===== */
-  #gearBtn{position:fixed;top:12px;left:12px;z-index:60;width:46px;height:46px;border-radius:50%;
-    background:#160406;border:2px solid var(--blood);color:var(--scarlet);font-size:21px;cursor:pointer;
-    -webkit-tap-highlight-color:transparent;transition:transform .35s,background .2s;display:flex;
-    align-items:center;justify-content:center;padding:0;}
-  #gearBtn.open{transform:rotate(90deg);background:var(--ember);}
-  #gearBtn.muted::after{content:'🔇';position:absolute;right:-4px;bottom:-4px;font-size:12px;
-    background:#160406;border:1px solid var(--blood);border-radius:50%;padding:1px;}
-
-  #perfChip{position:fixed;top:16px;right:14px;z-index:40;font-size:9px;letter-spacing:1.5px;
-    color:var(--ash);background:rgba(18,4,6,.7);border:1px solid rgba(200,16,46,.3);
-    padding:5px 9px;border-radius:20px;pointer-events:none;}
-  #perfChip b{color:var(--scarlet);font-weight:normal;}
-
-  /* ===== панель настроек ===== */
-  #panel{position:fixed;top:0;right:0;bottom:0;width:276px;z-index:55;
-    background:rgba(18,4,6,.94);border-left:1px solid rgba(200,16,46,.5);
-    backdrop-filter:blur(8px);padding:14px 14px 20px;overflow-y:auto;
+  #panel{position:fixed;top:0;right:0;bottom:0;width:272px;z-index:55;
+    background:rgba(18,4,6,.95);border-left:1px solid rgba(200,16,46,.5);
+    backdrop-filter:blur(8px);padding:14px 14px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;
     transform:translateX(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);
     box-shadow:-10px 0 40px rgba(0,0,0,.7);}
   #panel.open{transform:translateX(0);}
@@ -75,11 +160,15 @@
     font-size:9px;letter-spacing:.5px;padding:7px 2px;border-radius:6px;cursor:pointer;transition:.15s;}
   .seg button:hover{background:var(--ember);color:var(--paper);}
   .seg button.on{background:var(--blood);border-color:var(--scarlet);color:var(--paper);box-shadow:0 0 10px rgba(255,42,60,.5);}
-  .btnrow{display:flex;gap:6px;margin-top:12px;}
+  .btnrow{display:flex;gap:6px;margin-top:10px;}
   .pbtn{flex:1;background:#1c0709;border:1px solid var(--blood);color:var(--bone);font-family:inherit;font-size:9px;
     letter-spacing:1px;padding:8px 2px;border-radius:6px;cursor:pointer;transition:.15s;}
   .pbtn:hover{background:var(--ember);color:var(--paper);}
   .pbtn:active{transform:scale(.95);}
+  .pbtn.ok{border-color:var(--ok);color:var(--ok);}
+  .pbtn.zip{border-color:var(--ok);color:var(--ok);}
+  #cacheState{font-size:9px;letter-spacing:1px;color:var(--ok);margin:6px 0 2px;line-height:1.5;}
+
   #panel::-webkit-scrollbar{width:6px;}
   #panel::-webkit-scrollbar-track{background:#1a0709;}
   #panel::-webkit-scrollbar-thumb{background:var(--blood);border-radius:3px;}
@@ -87,17 +176,20 @@
   #panel{scrollbar-width:thin;scrollbar-color:var(--blood) #1a0709;}
 
   @media (max-width:700px){
-    #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:68vh;border-left:none;
-      border-top:1px solid rgba(200,16,46,.5);border-radius:14px 14px 0 0;
-      transform:translateY(105%);}
+    #panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:70vh;border-left:none;
+      border-top:1px solid rgba(200,16,46,.5);border-radius:14px 14px 0 0;transform:translateY(105%);}
     #panel.open{transform:translateY(0);}
-    #dock{bottom:16px;}
   }
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
-<button id="gearBtn" title="настройки Олежи" aria-expanded="false">⚙</button>
+
+<div id="topbar">
+  <button class="tbtn" id="gearBtn" title="настройки Олежи" aria-expanded="false">⚙</button>
+  <button class="tbtn" id="installBtn" title="установить приложение">⬇</button>
+</div>
+<div id="netChip">OFFLINE · ОЛЕЖА РАБОТАЕТ БЕЗ СЕТИ</div>
 <div id="perfChip">AUTO · <b id="pcDen">—</b> · <span id="pcTier">…</span></div>
 
 <aside id="panel" aria-label="настройки Олежи">
@@ -111,7 +203,6 @@
   <label class="ctl"><span>РАЗМЕР ГЛАЗ <b id="vSize"></b></span><input type="range" id="cSize" min="0.6" max="1.3" step="0.01"></label>
   <label class="ctl"><span>РАССТОЯНИЕ <b id="vGap"></b></span><input type="range" id="cGap" min="2.2" max="3.6" step="0.01"></label>
   <label class="ctl"><span>МОРГАНИЕ <b id="vBlink"></b></span><input type="range" id="cBlink" min="0" max="1" step="0.01"></label>
-  <label class="switch"><span>БРОВИ В АХЕГАО</span><input type="checkbox" id="cBrows"><i></i></label>
 
   <div class="grp">РОТ</div>
   <div class="seg" id="mouthSeg">
@@ -122,13 +213,9 @@
     <button data-m="o">О</button>
     <button data-m="ahe">ЯЗЫК</button>
   </div>
-  <label class="ctl"><span>ДЛИНА ЯЗЫКА <b id="vTong"></b></span><input type="range" id="cTong" min="0.4" max="1.6" step="0.01"></label>
-  <label class="ctl"><span>СЛЮНА <b id="vDrool"></b></span><input type="range" id="cDrool" min="0" max="1.5" step="0.01"></label>
 
-  <div class="grp">ЛИЦО / ГРАФИКА</div>
+  <div class="grp">ГРАФИКА</div>
   <label class="ctl"><span>КРАСНЫЙ <b id="vRed"></b></span><input type="range" id="cRed" min="0" max="1" step="0.01"></label>
-  <label class="ctl"><span>РУМЯНЕЦ <b id="vBlush"></b></span><input type="range" id="cBlush" min="0" max="1.5" step="0.01"></label>
-  <label class="switch"><span>КАПЛИ ПОТА</span><input type="checkbox" id="cSweat"><i></i></label>
   <label class="ctl"><span>ПЛОТНОСТЬ <b id="vDen"></b></span><input type="range" id="cDen" min="150" max="500" step="10"></label>
   <label class="switch"><span>АВТО-ПЛОТНОСТЬ</span><input type="checkbox" id="cAuto"><i></i></label>
 
@@ -137,10 +224,21 @@
   <label class="ctl"><span>ГОЛОС ОЛЕЖИ <b id="vVoice"></b></span><input type="range" id="cVoice" min="1.1" max="2" step="0.01"></label>
   <label class="ctl"><span>ТИШИНА ДО ПОВТОРА, с <b id="vSil"></b></span><input type="range" id="cSil" min="1" max="5" step="0.1"></label>
 
+  <div class="grp">ПРИЛОЖЕНИЕ</div>
+  <label class="switch"><span>ЗАПОМИНАТЬ НАСТРОЙКИ</span><input type="checkbox" id="cRemember"><i></i></label>
+  <div id="cacheState">…</div>
+  <div class="btnrow">
+    <button class="pbtn ok" id="bInstall">УСТАНОВИТЬ</button>
+    <button class="pbtn" id="bClearMem">СТЕРЕТЬ ПАМЯТЬ</button>
+  </div>
+  <div class="btnrow">
+    <button class="pbtn" id="bSaveFile">ФАЙЛ</button>
+    <button class="pbtn zip" id="bZip">ZIP-КОМПЛЕКТ</button>
+    <button class="pbtn" id="bPng">PNG</button>
+  </div>
   <div class="btnrow">
     <button class="pbtn" id="bReset">СБРОС</button>
     <button class="pbtn" id="bRand">РАНДОМ</button>
-    <button class="pbtn" id="bPng">PNG</button>
   </div>
 </aside>
 
@@ -173,15 +271,31 @@
 <script>
 (function(){
 "use strict";
+const EXPORT_SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
 
-/* ===== ПАРАМЕТРЫ ОЛЕЖИ ===== */
+/* ===== ПАРАМЕТРЫ ===== */
 const DEF = {
-  tilt:0, pup:1, track:0.33, size:1, gap:2.5, blink:0.5, brows:true,
-  mouth:'w', tong:1, drool:0.8,
-  red:0.8, blush:0.9, sweat:true, den:500, autoDen:true,
-  muted:false, voice:1.4, silence:2.5
+  tilt:0, pup:1, track:0.33, size:1, gap:2.5, blink:0.5,
+  mouth:'w',
+  red:0.8, den:500, autoDen:true,
+  muted:false, voice:1.4, silence:2.5, remember:true
 };
+/* фиксированные эффекты ахегао (без отдельных ползунков) */
+const FX = { blush:0.9, sweat:true, brows:true, tong:1, drool:0.8 };
+const KEY='olezha.settings.v1';
 const P = Object.assign({}, DEF);
+let aheOn=false;
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw){ const s=JSON.parse(raw); Object.assign(P,s); aheOn=!!s.aheOn; }
+}catch(e){}
+let saveT=null;
+function save(){
+  if(!P.remember) return;
+  clearTimeout(saveT);
+  saveT=setTimeout(()=>{ try{ localStorage.setItem(KEY, JSON.stringify(Object.assign({},P,{aheOn:aheOn}))); }catch(e){} },250);
+}
+
 const AHE_PITCH=-0.74, AHE_YAW=0.42;
 const CHAR_SQUARE='⬜', CHAR_HASH='#', IT=1024;
 const IS_MOBILE = () => window.innerWidth < 700;
@@ -237,7 +351,7 @@ const cv=document.getElementById('cv'), ctx=cv.getContext('2d',{alpha:false});
 let W,H,cols,rows,cw,ch,ASPECT,time=0,mx=0,my=0;
 const eyes=[{cx:0,cy:0,radius:0,yaw:0,pitch:0,pupilSize:1},{cx:0,cy:0,radius:0,yaw:0,pitch:0,pupilSize:1}];
 const mouth={cx:0,cy:0,width:0};
-let globalBlink=0,blinkTimer=Math.random()*3,aheAmt=0,aheOn=false;
+let globalBlink=0,blinkTimer=Math.random()*3,aheAmt=aheOn?1:0;
 
 const irisData=new Float32Array(IT*IT);
 const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
@@ -287,7 +401,7 @@ function drawCell(c,r,idx){
 }
 function drawLineCell(c,r,idx){drawCell(c,r,idx);if(cw<2)drawCell(c,r+1,idx);}
 
-/* ===== ГЛАЗА (с наклоном) ===== */
+/* ===== ГЛАЗА ===== */
 function renderEye(eye,isLeft){
   const T=(isLeft?1:-1)*P.tilt*Math.PI/180;
   const cT=Math.cos(T),sT=Math.sin(T);
@@ -354,9 +468,9 @@ function renderEye(eye,isLeft){
   }
 }
 
-/* ===== БРОВИ / НОС / РУМЯНЕЦ / КАПЛИ ===== */
+/* ===== БРОВИ / НОС / РУМЯНЕЦ / КАПЛИ (фикс. значения FX) ===== */
 function renderBrows(){
-  if(!P.brows)return;
+  if(!FX.brows)return;
   const amt=clamp((aheAmt-0.30)/0.70,0,1);if(amt<0.03)return;
   eyes.forEach((eye,i)=>{
     const inner=i===0?1:-1, bw=eye.radius*1.5;
@@ -389,7 +503,7 @@ function renderNose(){
   }
 }
 function renderBlush(){
-  const amt=aheAmt*P.blush;if(amt<.05)return;
+  const amt=aheAmt*FX.blush;if(amt<.05)return;
   const r=eyes[0].radius,cy=eyes[0].cy;
   const y0=Math.floor((cy+r*0.45)/ch),y1=Math.ceil((cy+r*1.30)/ch);
   const x0=Math.floor((eyes[0].cx-r*1.15)/cw),x1=Math.ceil((eyes[1].cx+r*1.15)/cw);
@@ -410,7 +524,7 @@ function drawDrop(cx,cy){
   drawCell(c-1,r,74);drawCell(c+1,r,74);drawCell(c,r+1,74);
 }
 function renderSweat(){
-  if(!P.sweat||aheAmt<.5)return;
+  if(!FX.sweat||aheAmt<.5)return;
   const r=eyes[0].radius;
   const drops=[
     {x:eyes[0].cx-r*1.05,y:eyes[0].cy+r*0.85,ph:0},
@@ -424,7 +538,7 @@ function renderSweat(){
   }
 }
 
-/* ===== РОТ: варианты ===== */
+/* ===== РОТ ===== */
 function renderMouthW(){
   const xL=(mouth.cx-mouth.width)/cw,xR=(mouth.cx+mouth.width)/cw;
   const baseY=mouth.cy/ch+Math.sin(time*1.8)*.02;
@@ -465,7 +579,7 @@ function renderMouthAhe(grow){
   for(let r=Math.round(topY);r<=Math.round(botY);r++){drawCell(cL,r,75);drawCell(cR,r,75);}
   for(let k=1;k<=3;k++){drawCell(cL-k,Math.round(botY)-2+k,75);drawCell(cR+k,Math.round(botY)-2+k,75);}
   const tw=halfW*0.62;
-  let lenPx=tw*cw*2*(1.35+0.8*P.tong)*grow;
+  let lenPx=tw*cw*2*(1.35+0.8*FX.tong)*grow;
   lenPx=Math.min(lenPx,Math.max(30,H-112-mouth.cy));
   const L=Math.max(3,lenPx/ch),rootY=botY-1.5;
   const bend=tw*1.2,wob=Math.sin(time*1.6)*0.10*tw;
@@ -494,8 +608,8 @@ function renderMouthAhe(grow){
   drawCell(Math.round(tipX),tipY+1,72);
   drawCell(Math.round(tipX-0.4),tipY+2,70);
   drawCell(Math.round(tipX+0.6),tipY+1,70);
-  if(P.drool>.02){
-    const dl=P.drool*7*grow,drip=(time*2.5)%4,sideT=0.45;
+  if(FX.drool>.02){
+    const dl=FX.drool*7*grow,drip=(time*2.5)%4,sideT=0.45;
     const strands=[
       {x:tipX-0.5,y0:tipY+2,len:dl*0.8+drip},
       {x:tipX+1.2,y0:tipY+1,len:dl*0.6+drip*0.5},
@@ -539,7 +653,7 @@ function renderMouthIdle(){
     const x=-1+2*s/steps;
     let y;
     if(P.mouth==='smile') y=baseY+amp*(1-x*x);
-    else y=baseY-amp*0.75*Math.cos(x*Math.PI*2);   // cat :3
+    else y=baseY-amp*0.75*Math.cos(x*Math.PI*2);
     drawLineCell(Math.round(cxg+x*halfW),Math.round(y),idx);
   }
 }
@@ -569,7 +683,7 @@ function renderMouth(){
   renderMouthIdle();
 }
 
-/* ===== АУДИО: голос Олежи ===== */
+/* ===== АУДИО ===== */
 let audioCtx=null,mediaRecorder=null,audioChunks=[],isRecording=false,isPlaying=false;
 let currentSource=null,recAnalyser=null,playAnalyser=null,masterGain=null;
 let mouthVolume=0,audioStream=null,micNode=null,heardVoice=false,lastVoiceTime=0;
@@ -588,8 +702,20 @@ function setBtn(s){micBtn.className='round';
   if(s==='rec'){micBtn.classList.add('rec');micBtn.textContent='⏹';}
   else if(s==='play'){micBtn.classList.add('play');micBtn.textContent='🔊';}
   else micBtn.textContent='🎤';}
+
+const netChip=document.getElementById('netChip');
+let chipT=null;
+function flashChip(msg,ms){
+  netChip.textContent=msg;netChip.classList.add('show');
+  clearTimeout(chipT);
+  chipT=setTimeout(()=>{chipT=null;netChip.classList.remove('show');netState();},ms||3500);
+}
 async function startRecording(){
   if(isPlaying||isRecording)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    flashChip('МИКРОФОНУ НУЖЕН HTTPS',4000);
+    return;
+  }
   try{
     initAudio();if(audioCtx.state==='suspended')await audioCtx.resume();
     audioStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true,channelCount:1}});
@@ -607,7 +733,10 @@ async function startRecording(){
       }catch(e){setBtn('idle');}
     };
     mediaRecorder.start();isRecording=true;heardVoice=false;lastVoiceTime=performance.now();setBtn('rec');
-  }catch(e){setBtn('idle');}
+  }catch(e){
+    setBtn('idle');
+    flashChip('МИКРОФОН НЕ ДОСТУПЕН · НУЖЕН HTTPS И РАЗРЕШЕНИЕ',4000);
+  }
 }
 function stopRecording(){if(mediaRecorder&&isRecording&&mediaRecorder.state!=='inactive')mediaRecorder.stop();isRecording=false;}
 function stopPlayback(){if(currentSource){try{currentSource.stop();}catch(e){}currentSource=null;}
@@ -692,7 +821,7 @@ function render(now){
   requestAnimationFrame(render);
 }
 
-/* ===== UI: панель ===== */
+/* ===== UI ===== */
 const panel=document.getElementById('panel'),gearBtn=document.getElementById('gearBtn');
 function setPanel(open){
   panel.classList.toggle('open',open);
@@ -710,10 +839,7 @@ const SL=[
   ['cSize','vSize','size',v=>v.toFixed(2),resize],
   ['cGap','vGap','gap',v=>v.toFixed(2),resize],
   ['cBlink','vBlink','blink',v=>v.toFixed(2),null],
-  ['cTong','vTong','tong',v=>v.toFixed(2),null],
-  ['cDrool','vDrool','drool',v=>v.toFixed(2),null],
   ['cRed','vRed','red',v=>v.toFixed(2),buildPalette],
-  ['cBlush','vBlush','blush',v=>v.toFixed(2),null],
   ['cDen','vDen','den',v=>v.toFixed(0),()=>{P.autoDen=false;document.getElementById('cAuto').checked=false;resize();}],
   ['cVoice','vVoice','voice',v=>'×'+v.toFixed(2),null],
   ['cSil','vSil','silence',v=>v.toFixed(1),null]
@@ -723,38 +849,44 @@ function syncUI(){
     const el=document.getElementById(id);el.value=P[key];
     document.getElementById(vid).textContent=fmt(P[key]);
   }
-  document.getElementById('cBrows').checked=P.brows;
-  document.getElementById('cSweat').checked=P.sweat;
   document.getElementById('cAuto').checked=P.autoDen;
   document.getElementById('cSound').checked=!P.muted;
+  document.getElementById('cRemember').checked=P.remember;
   document.querySelectorAll('#mouthSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===P.mouth));
   gearBtn.classList.toggle('muted',P.muted);
+  aheBtn.classList.toggle('on',aheOn);
+  aheBtn.setAttribute('aria-pressed',aheOn);
 }
 for(const [id,vid,key,fmt,fn] of SL){
   document.getElementById(id).addEventListener('input',e=>{
     P[key]=+e.target.value;
     document.getElementById(vid).textContent=fmt(P[key]);
     if(fn)fn();
+    save();
   });
 }
-document.getElementById('cBrows').addEventListener('change',e=>P.brows=e.target.checked);
-document.getElementById('cSweat').addEventListener('change',e=>P.sweat=e.target.checked);
-document.getElementById('cAuto').addEventListener('change',e=>{P.autoDen=e.target.checked;if(P.autoDen)applyTier(guessTier());});
+document.getElementById('cAuto').addEventListener('change',e=>{P.autoDen=e.target.checked;if(P.autoDen)applyTier(guessTier());save();});
 document.getElementById('cSound').addEventListener('change',e=>{
   P.muted=!e.target.checked;
   if(masterGain)masterGain.gain.value=P.muted?0:1;
-  gearBtn.classList.toggle('muted',P.muted);
+  gearBtn.classList.toggle('muted',P.muted);save();
+});
+document.getElementById('cRemember').addEventListener('change',e=>{
+  P.remember=e.target.checked;
+  if(!P.remember){try{localStorage.removeItem(KEY);}catch(err){}}
+  else save();
 });
 document.querySelectorAll('#mouthSeg button').forEach(b=>{
   b.addEventListener('click',()=>{
     P.mouth=b.dataset.m;
     document.querySelectorAll('#mouthSeg button').forEach(x=>x.classList.toggle('on',x===b));
+    save();
   });
 });
 document.getElementById('bReset').addEventListener('click',()=>{
-  Object.assign(P,DEF);
+  Object.assign(P,DEF);aheOn=false;
   if(masterGain)masterGain.gain.value=P.muted?0:1;
-  buildPalette();applyTier(guessTier());syncUI();
+  buildPalette();applyTier(guessTier());syncUI();save();
 });
 document.getElementById('bRand').addEventListener('click',()=>{
   P.tilt=Math.round((Math.random()*2-1)*20);
@@ -763,25 +895,178 @@ document.getElementById('bRand').addEventListener('click',()=>{
   P.size=0.75+Math.random()*0.45;
   P.gap=2.3+Math.random()*1.1;
   P.red=0.4+Math.random()*0.6;
-  P.blush=Math.random()*1.5;
-  P.drool=Math.random()*1.5;
-  P.tong=0.5+Math.random()*1.1;
-  P.sweat=Math.random()>0.3;
   const ms=['w','smile','cat','line','o','ahe'];
   P.mouth=ms[Math.floor(Math.random()*ms.length)];
-  buildPalette();resize();syncUI();
+  buildPalette();resize();syncUI();save();
 });
 document.getElementById('bPng').addEventListener('click',()=>{
   const a=document.createElement('a');a.download='olezha-face.png';a.href=cv.toDataURL('image/png');a.click();
 });
+document.getElementById('bSaveFile').addEventListener('click',()=>{
+  const a=document.createElement('a');
+  a.download='index.html';
+  a.href=URL.createObjectURL(new Blob([EXPORT_SRC],{type:'text/html'}));
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+});
+document.getElementById('bClearMem').addEventListener('click',()=>{
+  try{localStorage.removeItem(KEY);}catch(e){}
+  Object.assign(P,DEF);aheOn=false;
+  buildPalette();applyTier(guessTier());syncUI();
+});
 
-/* ===== UI: кнопки лица ===== */
+/* ===== ZIP-КОМПЛЕКТ PWA ===== */
+const MAN_SRC=[
+'{',
+'  "name": "Олежа — crimson face",',
+'  "short_name": "Олежа",',
+'  "description": "ASCII-лицо Олежи: следит взглядом, повторяет голос, ахегао-режим. Офлаин.",',
+'  "id": "./index.html",',
+'  "start_url": "./index.html",',
+'  "scope": "./",',
+'  "display": "standalone",',
+'  "orientation": "any",',
+'  "background_color": "#050202",',
+'  "theme_color": "#050202",',
+'  "icons": [',
+'    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },',
+'    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },',
+'    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }',
+'  ]',
+'}'
+].join('\n');
+const SW_SRC=[
+"const VER='olezha-v1';",
+"const CORE=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];",
+"self.addEventListener('install',e=>{e.waitUntil(caches.open(VER).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});",
+"self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VER).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});",
+"self.addEventListener('fetch',e=>{",
+"  const req=e.request;",
+"  if(req.method!=='GET')return;",
+"  const url=new URL(req.url);",
+"  if(url.origin!==location.origin)return;",
+"  if(req.mode==='navigate'){",
+"    e.respondWith(fetch(req).then(r=>{const cp=r.clone();caches.open(VER).then(c=>c.put('./index.html',cp));return r;}).catch(()=>caches.match('./index.html')));",
+"    return;",
+"  }",
+"  e.respondWith(caches.match(req).then(hit=>{",
+"    const net=fetch(req).then(r=>{if(r.ok){const cp=r.clone();caches.open(VER).then(c=>c.put(req,cp));}return r;}).catch(()=>hit);",
+"    return hit||net;",
+"  }));",
+"});"
+].join('\n');
+const README_SRC=[
+'ОЛЕЖА — ГОТОВОЕ ПРИЛОЖЕНИЕ (PWA)',
+'================================',
+'',
+'1. Выложи ВСЕ файлы рядом в корень любого HTTPS-хоста:',
+'   Netlify Drop (app.netlify.com/drop), GitHub Pages, Vercel, Cloudflare Pages.',
+'',
+'2. Установка БЕЗ значка браузера:',
+'   Chrome (Android/ПК): меню -> "Установить приложение".',
+'   НЕ используй "Добавить на главный экран" — это ярлык со значком браузера.',
+'   iPhone: Поделиться -> "На экран Домой".',
+'   Приложение получает иконку-лицо, окно без адресной строки и офлаин (sw.js).',
+'',
+'3. Микрофон работает только по HTTPS или localhost.',
+'',
+'СОСТАВ: index.html, manifest.webmanifest, sw.js, icon-192.png, icon-512.png, README.txt'
+].join('\n');
+
+const CRC_T=(()=>{const t=new Int32Array(256);
+  for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c;}return t;})();
+function crc32(b){let c=-1;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8);return (c^-1)>>>0;}
+function zipBuild(entries){
+  const enc=new TextEncoder();
+  const parts=[],central=[];
+  let offset=0;
+  for(const e of entries){
+    const name=enc.encode(e.name), data=e.data, crc=crc32(data);
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0,true);lh.setUint16(8,0,true);
+    lh.setUint16(10,0,true);lh.setUint16(12,0,true);
+    lh.setUint32(14,crc,true);lh.setUint32(18,data.length,true);lh.setUint32(22,data.length,true);
+    lh.setUint16(26,name.length,true);lh.setUint16(28,0,true);
+    parts.push(new Uint8Array(lh.buffer),name,data);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0,true);ch.setUint16(10,0,true);
+    ch.setUint16(12,0,true);ch.setUint16(14,0,true);
+    ch.setUint32(16,crc,true);ch.setUint32(20,data.length,true);ch.setUint32(24,data.length,true);
+    ch.setUint16(28,name.length,true);ch.setUint16(30,0,true);ch.setUint16(32,0,true);ch.setUint16(34,0,true);ch.setUint16(36,0,true);
+    ch.setUint32(38,0,true);ch.setUint32(42,offset,true);
+    central.push(new Uint8Array(ch.buffer),name);
+    offset+=30+name.length+data.length;
+  }
+  let csize=0;central.forEach(c=>csize+=c.length);
+  const eo=new DataView(new ArrayBuffer(22));
+  eo.setUint32(0,0x06054b50,true);eo.setUint16(4,0,true);eo.setUint16(6,0,true);
+  eo.setUint16(8,entries.length,true);eo.setUint16(10,entries.length,true);
+  eo.setUint32(12,csize,true);eo.setUint32(16,offset,true);eo.setUint16(20,0,true);
+  return new Blob([...parts,...central,new Uint8Array(eo.buffer)],{type:'application/zip'});
+}
+function canvasBytes(c){
+  return new Promise(res=>c.toBlob(b=>b.arrayBuffer().then(ab=>res(new Uint8Array(ab))),'image/png'));
+}
+document.getElementById('bZip').addEventListener('click',async()=>{
+  flashChip('СОБИРАЮ КОМПЛЕКТ…',1500);
+  const enc=new TextEncoder();
+  const [b192,b512]=await Promise.all([canvasBytes(window.__olezhaIcon(192)),canvasBytes(window.__olezhaIcon(512))]);
+  const zip=zipBuild([
+    {name:'index.html',data:enc.encode(EXPORT_SRC)},
+    {name:'manifest.webmanifest',data:enc.encode(MAN_SRC)},
+    {name:'sw.js',data:enc.encode(SW_SRC)},
+    {name:'icon-192.png',data:b192},
+    {name:'icon-512.png',data:b512},
+    {name:'README.txt',data:enc.encode(README_SRC)}
+  ]);
+  const a=document.createElement('a');
+  a.download='olezha-pwa.zip';
+  a.href=URL.createObjectURL(zip);
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),6000);
+  flashChip('КОМПЛЕКТ СОБРАН · РАСПАКУЙ И ВЫЛОЖИ ВСЕ ФАЙЛЫ РЯДОМ',4000);
+});
+
+/* ===== УСТАНОВКА / ОФЛАИН ===== */
+let deferredPrompt=null;
+const installBtn=document.getElementById('installBtn'),bInstall=document.getElementById('bInstall');
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredPrompt=e;installBtn.classList.add('show');
+});
+window.addEventListener('appinstalled',()=>{deferredPrompt=null;installBtn.classList.remove('show');});
+function doInstall(){
+  if(!deferredPrompt){flashChip('МЕНЮ БРАУЗЕРА → «УСТАНОВИТЬ ПРИЛОЖЕНИЕ»',4000);return;}
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.finally(()=>{deferredPrompt=null;installBtn.classList.remove('show');});
+}
+installBtn.addEventListener('click',doInstall);
+bInstall.addEventListener('click',doInstall);
+if(window.matchMedia('(display-mode: standalone)').matches){installBtn.style.display='none';bInstall.textContent='УСТАНОВЛЕНО';}
+
+function netState(){
+  if(chipT) return;
+  netChip.textContent='OFFLINE · ОЛЕЖА РАБОТАЕТ БЕЗ СЕТИ';
+  netChip.classList.toggle('show',!navigator.onLine);
+}
+window.addEventListener('online',netState);window.addEventListener('offline',netState);netState();
+
+const cacheState=document.getElementById('cacheState');
+function bootState(){
+  cacheState.textContent = window.__olezhaKit
+    ? 'PWA-КОМПЛЕКТ АКТИВЕН · ОФЛАИН ВКЛ'
+    : 'ОДИН ФАЙЛ · ВСЁ ВНУТРИ · ОФЛАИН';
+}
+document.addEventListener('olezha-boot',bootState);
+if(window.__olezhaKit!==undefined)bootState();else setTimeout(bootState,1200);
+
+/* ===== КНОПКИ ЛИЦА ===== */
 const aheBtn=document.getElementById('aheBtn');
 aheBtn.addEventListener('click',e=>{
   e.stopPropagation();
   aheOn=!aheOn;
   aheBtn.classList.toggle('on',aheOn);
   aheBtn.setAttribute('aria-pressed',aheOn);
+  save();
 });
 micBtn.addEventListener('click',e=>{
   e.stopPropagation();
@@ -796,7 +1081,8 @@ window.addEventListener('touchmove',e=>{mx=e.touches[0].clientX;my=e.touches[0].
 
 /* ===== СТАРТ ===== */
 generateIrisTexture();buildPalette();
-applyTier(guessTier());syncUI();
+if(P.autoDen)applyTier(guessTier());else resize();
+syncUI();
 mx=W/2;my=H/2;
 requestAnimationFrame(render);
 })();
